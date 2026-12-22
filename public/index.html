@@ -1,0 +1,181 @@
+Index
+ · HTML
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Long Orbit online: connection test</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 32px 20px;
+    display: flex; justify-content: center;
+    background: #0b1420; color: #e6eef6;
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main { width: 100%; max-width: 420px; }
+  h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  h2 { margin: 32px 0 8px; font-size: 16px; font-weight: 600; }
+  #status { margin: 4px 0 24px; color: #a9bccd; }
+  #status.live { color: #7fe0b0; }
+  #status.problem { color: #ffb38a; }
+  fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 8px; }
+  legend { padding: 0; margin-bottom: 8px; color: #a9bccd; }
+  fieldset label {
+    flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid #31475c; border-radius: 8px; cursor: pointer;
+  }
+  fieldset label:has(input:checked) { border-color: #6cc6ff; background: #14283a; }
+  #total { margin: 24px 0 16px; font-size: 96px; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+  button {
+    width: 100%; min-height: 56px; border: 0; border-radius: 8px;
+    background: #6cc6ff; color: #06131e; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button:disabled { background: #26394b; color: #a9bccd; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid #1d2f40; }
+  li time { color: #a9bccd; }
+</style>
+<!-- The Supabase library. The version is fixed, and "integrity" makes the browser
+     refuse the file if a single character has changed. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"
+  integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+</head>
+<body>
+<main>
+  <h1>Long Orbit online: connection test</h1>
+  <p id="status" role="status">Connecting…</p>
+ 
+  <fieldset id="players"><legend>Who are you?</legend></fieldset>
+ 
+  <div id="total" aria-live="polite">–</div>
+  <button id="press" disabled>Choose a commander first</button>
+ 
+  <h2>Last presses</h2>
+  <ol id="history"></ol>
+</main>
+ 
+<script>
+// ============ CONFIG ============
+// Paste your two values from Supabase here. Both are public: every visitor can read them.
+// NEVER paste the key that starts with "sb_secret_": it ignores all the rules in setup.sql.
+const SUPABASE_URL = "https://yukywbdhniasckhgczjh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_y4SXgwdJyBfdaGLdyNIrHw_3mUsxL6_";
+const PLAYERS = ["Louis", "Mika", "Noa"];   // must match the list in setup.sql
+ 
+// ============ DATA ============
+// Talks to the database. Never touches the screen (same idea as MECHANICS in the game).
+let db = null;
+ 
+async function savePress(player) {
+  const { error } = await db.from("presses").insert({ player });
+  if (error) throw error;
+}
+ 
+async function loadPresses() {
+  const { data, count, error } = await db
+    .from("presses")
+    .select("id, player, created_at", { count: "exact" })   // count = all rows, not only these 8
+    .order("id", { ascending: false })
+    .limit(8);
+  if (error) throw error;
+  return { total: count, latest: data };
+}
+ 
+function watchPresses(onNewPress, onStatus) {
+  db.channel("presses")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "presses" }, onNewPress)
+    .subscribe(onStatus);
+}
+ 
+// ============ UI ============
+// Draws what the database says. It never adds 1 by itself.
+const $ = (id) => document.getElementById(id);
+let me = null;
+let lastTicket = 0;
+ 
+function setStatus(text, kind = "") {
+  $("status").textContent = text;
+  $("status").className = kind;
+}
+ 
+function showProblem(error) {
+  console.error(error);
+  setStatus("Problem: " + (error.message || error), "problem");
+}
+ 
+async function refresh() {
+  // Two loads can overlap and come back in the wrong order. Only the newest one may draw.
+  const ticket = ++lastTicket;
+  try {
+    const { total, latest } = await loadPresses();
+    if (ticket !== lastTicket) return;
+    $("total").textContent = total;
+    $("history").replaceChildren(...latest.map((press) => {
+      const row = document.createElement("li");
+      const time = document.createElement("time");
+      time.dateTime = press.created_at;
+      time.textContent = new Date(press.created_at).toLocaleTimeString();
+      row.append(press.player, time);
+      return row;
+    }));
+  } catch (error) { showProblem(error); }
+}
+ 
+async function onPress() {
+  $("press").disabled = true;
+  try {
+    await savePress(me);
+    await refresh();
+  } catch (error) { showProblem(error); }
+  $("press").disabled = false;
+}
+ 
+function choosePlayer(name) {
+  me = name;
+  $("press").textContent = "Press as " + name;
+  $("press").disabled = !db;
+}
+ 
+// ============ START ============
+for (const name of PLAYERS) {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "radio";
+  input.name = "player";
+  input.addEventListener("change", () => choosePlayer(name));
+  label.append(input, name);
+  $("players").append(label);
+}
+$("press").addEventListener("click", onPress);
+ 
+function start() {
+  if (SUPABASE_URL.startsWith("PASTE") || SUPABASE_KEY.startsWith("PASTE")) {
+    return setStatus("Not set up yet: paste your two Supabase values in the CONFIG section.", "problem");
+  }
+  if (SUPABASE_KEY.startsWith("sb_secret_")) {
+    return setStatus("Stop: this is the secret key. Use the publishable key, and replace the secret one in Supabase.", "problem");
+  }
+  if (!window.supabase) {
+    return setStatus("The Supabase library did not load. Check your connection, then reload.", "problem");
+  }
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  refresh();
+  watchPresses(refresh, (status) => {
+    if (status === "SUBSCRIBED") {
+      setStatus("Live: you see the others' presses.", "live");
+      refresh();   // catch up on what happened before we were listening
+    } else {
+      setStatus("Not live, reconnecting…", "problem");
+    }
+  });
+  // A phone cuts the connection when the page is hidden, so catch up when it comes back.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+}
+try { start(); } catch (error) { showProblem(error); }
+</script>
+</body>
+</html>
