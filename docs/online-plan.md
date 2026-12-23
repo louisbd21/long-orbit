@@ -29,6 +29,7 @@
 15. (23 Dec) Top bar simplified, screen only, spec approved (`docs/features/top-bar.md`): the time plate shows only the day and hour. "Next step in X min" and the commanders strip (points, lists, "last order X ago") go. Points and lists stay in the Crew sheet. After the first game with friends, ask if they missed knowing who played last: if yes, "last order X ago" comes back in the Crew sheet.
 16. (23 Dec) Captain selection, a small feature before step 4: built in `docs/features/captain-selection.md`, on main. The join page shows each seat's portrait, and each player gives their captain a name once, as a new order `name`, seen by all. Letters only, 12 at most, no two the same. Portraits in `public/game/art/captain-1.png` to `captain-3.png`.
 17. (23 Dec) Game start briefing, screen only: `docs/features/game-start.md` (draft). Once per game on each phone, after "Who are you?": a 10-second camera flight over the real map (dock, fog, far rings of the planet's sector, back to the cockpit), the goal and five mission lines that stay on screen, then Take command. No Skip. "Watch again" in the Crew sheet. Reduce motion: no flight. After the first game, ask: "After the briefing, did you know what to do?" and "Did you expect the waiting?"
+18. (23 Dec) Tech tree and garage UX, planned in three parts (`docs/features/tech-garage-ux-map.md`). Part 1, screen only, spec approved in `docs/features/tech-garage-ux.md`: part buttons at the top of the garage, greyed techs with "After ...", check mark and "New" tags kept on the phone until seen, the garage opens on the new part. Part 2 (rule): data is spent only on "Buy for X data", no lab goal, data is a shared pot like ore. Part 3 (rule): a harvester tech.
 
 ## How the screen is built (steps 2b, 2c and 3)
 - `game/session.js` is the only door to S. `give('send', {ship, cell, safe})` sends the order to the database (`game/net.js`, the only file that talks to Supabase) and waits. The database gives it its id and its step (`tick`, written by a trigger from the database clock). The order counts only then: `give()` resolves to true or false once the rules have judged it, null if it was not sent.
@@ -60,7 +61,7 @@ Both are fixed. With those fixes also applied to the solo code, 200 of 200 test 
 ## Backlog (features to plan later, not in step 3)
 - Wrecks lost at the dock (real-time build review finding 1, busy wins 64 to 48).
 - Captain selection, after the first game: a line "You cannot change it afterwards" on the join page? Refuse a `name` order once the game is over, like every other order? (build review, Louis to decide)
-- Tech tree UX review (Louis, 23 Dec). In step 3 the tech screen only adds who set the goal.
+- Tech tree and garage UX, parts 2 and 3 (Louis, 23 Dec): buy techs with data (rule change, decided in `docs/features/tech-garage-ux-map.md`), then a harvester tech. Part 1 is decision 18.
 - The first clue: what the telescope says about the planet's sector. Step 3 names the sector.
 - Bearings, as their own feature. Switched off in step 3.
 - New co-op features, once a first real game shows what is missing.
