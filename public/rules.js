@@ -70,7 +70,7 @@ export const MODS = { // w: load, ore: price, tech: research needed
     {name:'Survey scanner', scan:1, w:1, ore:20, tech:'sens1', t:'Reads two hexes around the ship, with fewer errors'},
     {name:'Data vault', vault:0.5, w:2, ore:30, tech:'sens2', t:'+50% data, and the data survives a crash'}]}
 };
-export const PAINT = [['Butter', '#ffd35c'], ['Coral', '#ff6f59'], ['Ice', '#8fdcf5'], ['Pearl', '#f3f6f6'], ['Plum', '#8a5a9e'], ['Petrol', '#1f7f86']];
+export const PAINT = [['Own colour', null], ['Coral', '#ff6f59'], ['Ice', '#8fdcf5'], ['Pearl', '#f3f6f6'], ['Plum', '#8a5a9e'], ['Petrol', '#1f7f86']];
 
 /* ---------- PLAYER: the three commanders, each on their own device ---------- */
 export const CREW = [{name:'Louis', color:'#ffd35c'}, {name:'Mika', color:'#ff9fb8'}, {name:'Noa', color:'#8fdcf5'}];

@@ -1,5 +1,5 @@
 # Own colour: each commander's ships in their colour
-Status: spec approved (23 Dec 2026)
+Status: plan approved (23 Dec 2026)
 
 ## Question this feature answers
 Does each commander recognise their own ships at a glance?
@@ -93,3 +93,16 @@ Other checks: the friend's ship card in `order.js:65` uses the crew colour via `
 3. Noa, paint a ship Ice. Is it confusing that it looks the same as "Own colour"? Does anyone mistake it for another player's ship?
 
 ## Coding plan
+Approved by Louis on 23 Dec 2026. Built on `main` (Louis's choice).
+
+One function, `shipColour(s)` in `public/game/icons.js`: the commander's colour if `paint` is 0, else the paint's colour. Every place that draws a ship calls it.
+
+**Slices**
+1. **Console and garage.** Test `tests/own-colour.test.mjs`, through `replay()`: examples 1 to 5. Files: `rules.js` (`PAINT[0]` becomes `['Own colour', null]`), `icons.js` (`paintOf` becomes `shipColour`), `garage/hangar.js`, `garage/panel.js` (swatch 0 in the commander's colour). Try: as Mika, rack, list and garage pink, paint list starts with "Own colour".
+2. **The map.** No unit test (Three.js): check by eye, examples 6 and 7. Files: `world/sync.js`, both ships in flight and docked. Try: paint Mika 1 Plum, send it out, let it dock: Plum all along, in three tabs.
+
+**Orders:** none new. **Replay:** expected code unchanged (`367b618b`): `S` keeps only the paint number, `test.js` uses only `PAINT.length` (6).
+
+**Main choice:** `shipColour` in `icons.js`, a screen helper. Refused: in `rules.js`, which holds only rules.
+
+**Risks and left out:** example 7 (third ship) checked by eye only. Pink and Coral on a phone: watched, not fixed. No ring, no new paint.
