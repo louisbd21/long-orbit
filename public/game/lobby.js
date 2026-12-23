@@ -82,6 +82,7 @@ function seatPage(row, opening, saved) {
         <input id="lText" maxlength="${R.CONFIG.nameMax}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go">
         <p class="soft" id="lWhy"></p>
         <button id="bJoin" disabled>Join</button>
+        <p class="soft" id="lSaid" aria-live="polite"></p>
       </form>`);
     $('lCards').addEventListener('error', e => e.target.remove(), true); // a missing picture: the letter shows
     const go = i => { clearInterval(timer); done(i); };
@@ -107,10 +108,11 @@ function seatPage(row, opening, saved) {
       const i = +b.dataset.seat;
       if (R.S.named[i] || R.S.over) return go(i); // a name already, or a finished game to look at
       picked = i;
+      $('lSaid').textContent = '';
       draw();
       $('lText').focus();
     };
-    $('lText').oninput = check;
+    $('lText').oninput = () => { $('lSaid').textContent = ''; check(); }; // the last answer stays until the next key
     $('lName').onsubmit = async e => { // Join, or Enter on the phone keyboard
       e.preventDefault();
       if (sending || picked === null || R.nameProblem(picked, text())) return;
@@ -123,8 +125,9 @@ function seatPage(row, opening, saved) {
       $('lText').disabled = false;
       if (accepted) return go(i);
       draw(); // a friend was faster: the cards and the reason come from the state as it is now
-      if (accepted === null) $('lWhy').textContent = 'No connection, try again.';
-      else if (!R.nameProblem(i, text())) $('lWhy').textContent = 'Refused, try again.';
+      // Its own line: check() rewrites the reason every second, this answer must stay
+      if (accepted === null) $('lSaid').textContent = 'No connection, try again.';
+      else if (!R.nameProblem(i, text())) $('lSaid').textContent = 'Refused, try again.';
     };
     const timer = setInterval(() => { if (ready) { catchUp(); draw(); } }, 1000);
     draw();
