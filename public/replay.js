@@ -28,7 +28,8 @@ const ACTIONS = {
   shield:  o => R.shield(o.by),
   repair:  o => R.repair(o.by),
   task:    o => Number.isInteger(o.task) && R.tick(o.by, o.task, o.done === true),
-  boost:   o => R.boost(o.by, o.boost)
+  boost:   o => R.boost(o.by, o.boost),
+  name:    o => R.rename(o.by, o.text)
 };
 
 // Returns true if the order was accepted. A refused order changes nothing, on every device.

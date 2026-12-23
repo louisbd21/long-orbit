@@ -35,6 +35,7 @@ export const CONFIG = {
   // bearings come back as their own feature
   bearingCost: 12, bearingHours: 10, bearingWait: 72, bearingSure: 0.8,
   taskEnergy: 5, taskMax: 3, mateTaskChance: 0.7,
+  nameMax: 12, // letters in a captain's name
   points: {hex:1, planet:3, harvest:2, shield:2, task:1, list:3, life:15}
 };
 export const TECH = { // col and row: place in the tree. needs: what must come before
@@ -563,6 +564,32 @@ function hit(){
 export function repair(by){
   if (S.over || S.ore < CONFIG.repairCost || S.hull >= CONFIG.hull) return false;
   S.ore -= CONFIG.repairCost; S.hull = Math.min(CONFIG.hull, S.hull + CONFIG.repairHull); say(`${S.names[by]} repaired the hull to ${S.hull}.`);
+  return true;
+}
+
+/* --- the captains' names: each seat gives its own once, when it joins --- */
+// Why this name would be refused, or null if it is fine. The join page asks it too, to say why
+// Letters only: A to Z and the accented Latin letters (é, ç, ü, ñ, ø...), written as fixed ranges.
+// Not "any letter" (\p{L}): browsers do not all know the newest Unicode letters, and one phone
+// must never accept a name another refuses. No space, digit, emoji, invisible character or < > & " '
+const LETTERS = /^[A-Za-zÀ-ÖØ-öø-ÿ]+$/;
+export function nameProblem(by, text){
+  if (typeof text !== 'string') return 'type';
+  const name = text.trim();
+  if (!name) return 'empty';
+  if (name.length > CONFIG.nameMax) return 'long';
+  if (!LETTERS.test(name)) return 'letters';
+  if (S.named[by]) return 'named'; // once per seat
+  const low = name.toLowerCase(); // no locale: every browser gives the same letters
+  if (S.seats.some(i => i !== by && S.names[i].toLowerCase() === low)) return 'taken'; // only the seats that play
+  return null;
+}
+export function rename(by, text){
+  if (nameProblem(by, text)) return false;
+  const name = text.trim(), old = S.names[by];
+  S.names[by] = name; S.named[by] = true;
+  if (by) S.ships.filter(s => s.by === by).forEach((s, i) => s.name = name + ' ' + (i + 1)); // Louis's ships keep Kestrel, Heron, Swift
+  say(old.toLowerCase() === name.toLowerCase() ? `${name} joined.` : `${old} joined as ${name}.`); // "mika joined."
   return true;
 }
 
