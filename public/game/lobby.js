@@ -96,9 +96,10 @@ function seatPage(row, opening, saved) {
     }
     function draw() {
       put($('lCards'), cards(row, ready, picked));
-      $('lName').hidden = !ready || picked === null || R.S.named[picked] || !!R.S.over;
+      // While sending, the name may already be ours: the box and its "Sending…" stay until join() answers
+      $('lName').hidden = !ready || picked === null || (!sending && R.S.named[picked]) || !!R.S.over;
       // A friend named this captain first (or another phone took it): say so, the card now goes in
-      const lost = ready && picked !== null && R.S.named[picked] && !R.S.over;
+      const lost = ready && !sending && picked !== null && R.S.named[picked] && !R.S.over;
       put($('lNote'), lost ? `This captain already has a name: ${esc(R.S.names[picked])}. Tap it to play.` : '');
       check();
     }
