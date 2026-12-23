@@ -5,6 +5,7 @@
 ## Status (22 Dec 2026)
 - [x] Step 1: shared counter page. Online, says Louis. To confirm: three people on three devices saw the same number.
 - [x] Step 2: fixed time steps and replay, written and tested in Node and Chrome. To confirm: `/test.html` gives the same code on every friend's phone and computer (iPhone and Firefox matter most).
+- [x] Step 2b (23 Dec 2026): `public/game.html`, the solo page split into small files that use `rules.js` and `replay.js`. Plays like the solo page, Mika and Noa still bots. Checked in headless Chrome, computer and phone size: a full game rebuilt from its orders with `replay()` gives the same fingerprint. To confirm: Louis plays it on his computer and phone.
 - [ ] Step 3: choose a commander, send ships and probes, see the others' ships.
 - [ ] Step 4: garage, tech, raids, lists, login.
 - [ ] Step 5: play a first game over a few days.
@@ -17,6 +18,14 @@
 5. Ore: one shared pot, no limit, anyone can spend it all.
 6. To-do list: a small bonus, not essential. The base game must be rebalanced (careful bots win only 12% without tasks).
 7. Friends see each other's full tasks. So a real login comes before any task is saved.
+8. (23 Dec) To-do list in `game.html`, kept simple for now: ticking a task is an order (`task`). The text stays on the device (localStorage) and can be renamed at any time. The number of tasks is fixed when a game starts: no add or remove button until there is an order for it.
+9. (23 Dec) The tuning sliders are gone. Only "Show the whole map" (screen only) and "Restart" remain.
+
+## How the screen is built (step 2b)
+- `game/session.js` is the only door to S. `give('send', {ship, cell, safe})` writes an order `{id, tick, by:0, ...}`, applies it with `applyOrder()` and keeps it. In step 3 this file sends the order to the database instead.
+- `game/local.js` holds what belongs to one screen: speed, selection, open sheet, garage preview, messages. The rules no longer slow down "fast" on a question or a raid, nor say "New part": `look()` before a change and `react()` after it do that on the screen.
+- Time: real seconds pile up in `local.acc`, and `step()` runs once per full 0.5 h. Ships, probes and raiders are drawn at `shownT() = S.t + acc`, kept within their current leg, so they glide. A ship can wait on a hex for up to half a step (Sprint drive legs are 0.9 h).
+- An order happens at the current step (`S.tick`), while the screen shows up to 0.5 h later. A ship sent from the dock can start up to a third of a hex ahead.
 
 ## How it works
 - The database keeps only the seed, the start time and the list of orders. Never the game itself.
@@ -36,7 +45,10 @@ Both are fixed. With those fixes also applied to the solo code, 200 of 200 test 
 - Many rules assume sector 0: planet weights, probes, clues, points, tasks. Each needs to know which commander acts.
 - Living planet in any sector (decision 3). Ship delay (decision 4).
 - No pause, no fast button. Time does not stop in Garage or Tech.
-- Tuning sliders cannot exist in a shared game: they would change the rules for one player only.
+- Tuning sliders cannot exist in a shared game: they would change the rules for one player only. (Removed in step 2b.)
+- Garage and Tech still stop the time in `game.html`, like the solo page (`holdTime()` in `local.js`). Remove that.
+- `startGame()` puts the task texts in the setup. Before the setup goes to the database, send only the number of tasks (decision 7).
+- An order to add or remove a task (decision 8). Removing a task must check the boost again: the solo page forgot it.
 - New table for games and orders. Check on the database side who may give an order for which commander.
 
 ## Services

@@ -13,7 +13,8 @@ let orders = [];
 
 export function startGame(tasks = R.TASKS0) {
   // Math.random is allowed here: the seed is written into the setup, so a replay gets the same one
-  setup = {seed: Math.floor(Math.random() * 2 ** 31), tasks};
+  // A copy of the tasks: editing a task's text later must not change the setup of this game
+  setup = {seed: Math.floor(Math.random() * 2 ** 31), tasks: [...tasks]};
   orders = [];
   R.newGame(setup);
   local.acc = 0;

@@ -76,7 +76,7 @@ const SHIPS = ['Kestrel', 'Heron', 'Swift'];
 export const TASKS0 = ['30 minutes of Godot', 'Answer two late emails', 'Walk for 20 minutes'];
 
 /* ---------- MECHANICS ---------- */
-const DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+export const DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
 export const KINDS = {
   empty:{t:'Empty space', d:'Nothing here but a clear lane.'},
   gas:{t:'Gas giant', d:'A harvester here makes energy.', res:'energy'},

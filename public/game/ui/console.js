@@ -1,18 +1,23 @@
-/* The console at the bottom and the time plate at the top. Reads S, never changes it. */
+/* The console at the bottom, the time plate, the alerts, the messages and the end screen.
+   Reads S, never changes it: buttons call give(). */
 import * as R from '../../rules.js';
-import { $, put } from '../dom.js';
-import { local } from '../local.js';
+import { $, put, esc } from '../dom.js';
+import { local, garage, message } from '../local.js';
+import { give } from '../session.js';
 import { dial, shipIcon, PROBE_ICON } from '../icons.js';
+import { W } from '../world/kit.js';
+import { V, seatBack } from '../world/camera.js';
 import { hours, signed, myShips, shipState } from './text.js';
+import { openSheet, closeGarage, section, newSystem } from './sections.js';
 
-function drawTime() {
+export function drawTime() {
   const S = R.S;
   $('vDay').textContent = 'Day ' + R.day();
   $('vHour').textContent = String(Math.floor(S.t % 24)).padStart(2, '0') + ':00';
   document.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', local.speed === +b.dataset.sp));
 }
 
-function drawGauges() {
+export function drawGauges() {
   const S = R.S;
   const r = R.rates();
   // name, value, how full, colour, line below, shown in red
@@ -26,19 +31,39 @@ function drawGauges() {
     `<div class="g${low ? ' low' : ''}">${dial(value, share, color)}<b>${name}<em>${value}</em></b><span>${below}</span></div>`).join(''));
 }
 
-function drawBays() {
+export function drawBays() {
   const S = R.S;
+  // In the garage, the pressed bay is the ship on the stand
+  const pressed = garage.on ? garage.ship : local.armed;
   const ships = myShips().map(s => {
     const usable = R.free(s) || s.st === 'out';
     const label = local.armed === s.id ? 'Pick a hex' : shipState(s);
-    return `<button class="bay${usable ? '' : ' out'}${s.ask ? ' ask' : ''}" data-bay="${s.id}" id="bay${s.id}" aria-pressed="${local.armed === s.id}">${shipIcon(s)}<b>${s.name}</b><span>${label}</span></button>`;
+    return `<button class="bay${usable ? '' : ' out'}${s.ask ? ' ask' : ''}" data-bay="${s.id}" id="bay${s.id}" aria-pressed="${pressed === s.id}">${shipIcon(s)}<b>${s.name}</b><span>${label}</span></button>`;
   });
   const probeLabel = local.armed === 'probe' ? 'Pick a way' : S.rack ? S.rack + ' ready' : 'In ' + hours(S.reload - S.t);
   const probe = `<button class="bay${S.rack ? '' : ' out'}" data-bay="probe" id="bayP" aria-pressed="${local.armed === 'probe'}">${PROBE_ICON}<b>Probe</b><span>${probeLabel}</span></button>`;
   put($('bays'), ships.join('') + probe);
 }
 
-function drawKeys() {
+// The three tabs: which one is open, and its state in a word
+export function drawNav() {
+  const S = R.S;
+  const at = garage.on ? 'garage' : local.sheet === 'shTech' ? 'tech' : 'map';
+  const fleet = myShips();
+  const out = fleet.filter(s => s.st === 'out').length;
+  const docked = fleet.filter(s => s.st === 'dock').length;
+  const k = R.queue(S.goal)[0];
+  const all = Object.keys(R.TECH).every(R.has);
+  document.querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-current', b.dataset.sec === at ? 'page' : 'false'));
+  put($('nMap'), fleet.some(s => s.ask) ? 'Orders<em> needed</em>' : `${out}<em> ${out === 1 ? 'ship' : 'ships'}</em> out`);
+  put($('nGar'), local.fresh ? 'New part' : `${docked}/${fleet.length}<em> docked</em>`);
+  put($('nTech'), k ? `${Math.floor((S.prog[k] || 0) / R.TECH[k].cost * 100)}%<em> of ${R.TECH[k].name}</em>` : all ? 'All done' : `${S.data} data`);
+  const tipped = S.tip > 1 || local.tipped;
+  $('kTech').classList.toggle('ping', !S.goal && !all && tipped && S.data > 0 && at !== 'tech');
+  $('kFleet').classList.toggle('ping', local.fresh);
+}
+
+export function drawKeys() {
   const S = R.S;
   const done = S.todo.filter(t => t.done).length;
   $('kT').textContent = done + '/' + S.todo.length;
@@ -46,24 +71,130 @@ function drawKeys() {
   $('kP').textContent = S.score[0];
 }
 
-function drawMessage() {
-  $('say').textContent = R.S.log[R.S.log.length - 1] || '';
-  $('say').hidden = !!R.S.over;
+// Raid alert, red strip, and a ship's question
+export function drawAlerts() {
+  const S = R.S;
+  const over = !!S.over;
+  $('ship').classList.toggle('raid', !!S.raid && !over);
+  $('ship').classList.toggle('side', !!local.sheet && local.sheet !== 'shTech');
+  $('raid').hidden = !S.raid || over;
+  if (S.raid) {
+    const left = hours(S.raid.at - S.t);
+    const harvester = S.cells.some(c => c.harv) ? ' and a harvester' : '';
+    put($('raidTxt'), S.raid.shield ? `Raiders in ${left}. Shields are up.` : `Raiders in ${esc(left)}: −${S.raid.dmg} hull${harvester}`);
+    $('bShield').hidden = S.raid.shield;
+    $('bShield').textContent = `Raise shields, ${R.CONFIG.shieldCost} energy`;
+    $('bShield').disabled = S.energy < R.CONFIG.shieldCost;
+  }
+  drawAsk(over);
 }
 
-export function drawConsole() {
-  drawTime();
-  drawGauges();
-  drawBays();
-  drawKeys();
-  drawMessage();
+function drawAsk(over) {
+  const S = R.S;
+  const q = myShips().find(s => s.ask);
+  $('ask').hidden = !q || over;
+  const asking = q ? q.id : null;
+  // The camera flies to the ship that calls, then comes back
+  if (asking !== local.asking) {
+    local.asking = asking;
+    if (q && !local.drag && !over) {
+      if (local.back === null) local.back = [V.follow, V.goOver];
+      V.follow = q.id;
+      V.goOver = 0;
+      local.sel = null;
+    } else if (!q && local.back !== null) {
+      [V.follow, V.goOver] = local.back;
+      if (V.follow === null) {
+        V.goAz = R.MID[0];
+        V.fwd = W.fwd;
+      }
+      local.back = null;
+    }
+  }
+  if (!q) return;
+  const c = S.cells[q.ask.cell];
+  let what = `stopped in ring ${S.cells[q.pos].ring}. ${R.KINDS[c.kind].t} ahead, captain.`;
+  if (q.ask.type === 'wreck') what = 'found a wreck. We can only do one thing.';
+  if (q.ask.type === 'comet') what = 'stopped. An ice comet is about to cross our path, captain.';
+  const aboard = q.data && q.ask.type !== 'wreck' ? ` ${q.data} data aboard.` : '';
+  put($('askT'), `<b>${q.name}</b> ${what}${aboard}`);
+  put($('askB'), R.options(q).map(([k, t]) => `<button data-ans="${k}" data-id="${q.id}" class="${k === 'push' ? 'risk' : ''}">${t}</button>`).join(''));
+}
+
+export function drawMessage() {
+  const over = !!R.S.over;
+  const phone = W.w < 561;
+  $('say').textContent = message();
+  $('say').hidden = over || !$('ask').hidden || local.sheet === 'shTech' || (phone && (local.sel !== null || !!local.sheet));
+}
+
+// Where the captain looks, and the buttons to look left and right
+export function drawWhere() {
+  const S = R.S;
+  const over = !!S.over;
+  const near = [0, 1, 2].map(i => Math.cos((V.goAz ?? V.az) - R.MID[i]));
+  const facing = near.indexOf(Math.max(...near));
+  const whole = V.goOver > 0.5;
+  const followed = V.follow !== null ? S.ships[V.follow] : null;
+  W.face = facing;
+  let where = facing ? R.CREW[facing].name + '’s sector' : 'Your sector';
+  if (followed) where = 'Aboard ' + followed.name;
+  if (whole) where = 'Whole system';
+  $('whereT').textContent = where;
+  const b = R.best();
+  $('bBest').innerHTML = `Best chance <b>${R.pct(R.prob(b))}</b>, ring ${b.ring}`;
+  $('bBest').hidden = over || !S.cells.some(c => c.w > 0 && c.vis === 1);
+  $('where').hidden = over;
+  $('sys').hidden = over;
+  $('sys').textContent = whole || followed ? 'Back to my seat' : 'Whole system';
+  const side = d => [0, 1, 2].find(i => i !== facing && Math.sin(R.MID[i] - R.MID[facing]) * d > 0);
+  W.L = side(-1);
+  W.R = side(1);
+  const name = i => i ? R.CREW[i].name : 'My sector';
+  const dot = i => `<i style="background:${R.CREW[i].color}"></i>`;
+  put($('lkL'), `<svg viewBox="0 0 14 14"><path d="M9 1L3 7l6 6"/></svg>${dot(W.L)}${name(W.L)}`);
+  put($('lkR'), `${name(W.R)}${dot(W.R)}<svg viewBox="0 0 14 14"><path d="M5 1l6 6-6 6"/></svg>`);
+  $('look').hidden = whole || !!followed || over || (W.w < 1000 && !!local.sheet) || local.sheet === 'shTech' || (W.w < 561 && local.sel !== null);
+}
+
+export function drawEnd() {
+  const S = R.S;
+  $('end').hidden = !S.over;
+  if (!S.over) return;
+  const o = S.over;
+  const top = Math.max(...S.score);
+  const best = R.CREW.filter((_, i) => S.score[i] === top).map(c => c.name);
+  $('end').classList.toggle('won', o.won);
+  $('endT').textContent = o.won ? 'You found a living planet' : o.why === 'raid' ? 'The station was destroyed' : 'The station ran out of energy';
+  const advice = o.why === 'raid' ? 'Next time, raise shields before raiders arrive.' : 'Next time, build harvesters on gas giants early.';
+  const story = o.won ? `${o.ship} reached it on day ${R.day()}. ` : `The crew held for ${R.day()} days. The best remaining hex had a ${R.pct(R.prob(R.best()))} chance. ${advice} `;
+  $('endP').textContent = story + (best.length > 1 ? `Best commanders: ${best.join(' and ')}.` : `Best commander: ${best[0]}.`);
+  put($('rank'), R.CREW.map((c, i) => `<span style="--c:${c.color}">${c.name}<b>${S.score[i]}</b></span>`).join(''));
 }
 
 export function bindConsole() {
-  $('speed').addEventListener('click', e => {
-    const b = e.target.closest('[data-sp]');
-    if (!b || R.S.over) return;
+  const on = (id, selector, action) => $(id).addEventListener('click', e => {
+    const b = e.target.closest(selector);
+    if (b && !b.disabled) action(b);
+  });
+  on('speed', '[data-sp]', b => {
+    if (R.S.over) return;
     local.speed = +b.dataset.sp;
     if (local.speed) local.begun = true;
   });
+  on('ask', '[data-ans]', b => give('answer', {ship: +b.dataset.id, choice: b.dataset.ans}));
+  $('bShield').onclick = () => give('shield');
+  on('keys', '[data-sheet]', b => {
+    if (garage.on) closeGarage();
+    openSheet(b.dataset.sheet);
+  });
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => openSheet(local.sheet));
+  on('tabs', '[data-sec]', b => {
+    const k = b.dataset.sec;
+    // Map, pressed while already on the map: back to the seat
+    const home = k === 'map' && !garage.on && !local.sheet;
+    section(k);
+    if (home) seatBack();
+  });
+  $('bAgain').onclick = newSystem;
 }
