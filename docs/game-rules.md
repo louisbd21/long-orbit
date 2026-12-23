@@ -43,6 +43,12 @@ Spec: `docs/features/multiplayer.md`.
 - "Third ship" gives each commander one more ship (6 Swift, 7 Mika 3, 8 Noa 3).
 - Points go to whoever did it, in any sector. Messages say who. The log keeps 100 messages.
 
+## Captains' names (23 Dec 2026)
+Spec: `docs/features/captain-selection.md`.
+- Each seat has a fixed portrait (`public/game/art/captain-1.png` to `captain-3.png`, 384 px, originals in `docs/art/originals/`, not in git) and starts as Louis, Mika or Noa (`S.names`).
+- Order `name {by, text}`: once per seat (`S.named`), when joining. 1 to 12 letters (`nameMax`), A to Z and accented Latin letters only, spaces at both ends cut off. Refused if another playing seat has that name, capitals ignored. `nameProblem()` says why.
+- An accepted name: the seat's ships take it ("Zed 1", "Zed 2", "Zed 3"; Kestrel, Heron and Swift keep theirs), every later message uses it, older messages and clues keep the old one. Message "Noa joined as Zed." or "mika joined.". No points, no chance.
+
 ## Balance (simulated bots, not human players)
 - Step 3, three commanders with the same bot brain, today's CONFIG (200 games per line, `tests/balance-baseline.json`): careful 56%, busy 13%, real day 38%, beginner 5%. With no tasks: 4%, 0%, 3%, 1%. Much harder than with bots: rebalancing is its own step (backlog).
 

@@ -1,5 +1,5 @@
 # Captain selection
-Status: plan approved (23 Dec 2026), built on `feature/captain-selection`
+Status: built (23 Dec 2026), merged into main
 
 Not a step of `docs/online-plan.md`: a small feature between step 3 (multiplayer) and step 4 (login). Decided with Louis on 23 Dec 2026.
 
@@ -179,3 +179,30 @@ Approved by Louis on 23 Dec 2026.
 **The choice that matters most.** `session.js` opens the game before the seat is known, the lobby only reads `S` and calls `join()`. Not taken: the lobby loads the orders and calls `replay()` itself, a second door to `S`, and a copy of the code that waits for the verdict.
 
 **Risks and what is left out.** At real speed Join can say "Sending…" for up to about 15 s (each step runs 15 s late). An "é" typed as "e" plus an accent mark is refused ("Letters only"): left as is, it would change the rule. Anyone with the link can still take any seat. Left out: portraits elsewhere, renaming, undo.
+
+## What was built
+- Slices 1 to 4 as planned, one commit each. 41 rule tests, 9 of them for this feature (`tests/captain-selection.test.mjs`), and the 20-game replay test with `name` orders: all pass, `EXPECTED` = `19e659aa`.
+- Checked in headless Chrome with a fake database (scratchpad only), phone 360 px and computer: loading, reasons, Enter, two phones, the true race (the second phone's order really sent and refused), a remembered seat with and without a name, a finished game, no connection on Join and on load. Not checked by machine: a background tab's screen redraw, real phones, real Supabase.
+- Added during the build, not in the plan: `join()` reads the full order list again after the rules say yes, so the phone that loses a race for one seat never goes in with a refused name (found by the browser check). Ship names in the page also go through `esc()`, since they hold a captain's name. The Join answer ("No connection, try again.") has its own line, so the reason check each second does not erase it (both reviews).
+- Portraits: Louis's 1024 px pictures, shrunk to 384 px (184 to 199 KB) for the site. The card shows them at 128 px at most.
+- Left as is: a `name` order on the very step the game ends is accepted (other rules refuse after the end). The join page never sends one then. To decide with Louis: refusing it is a rule change.
+
+### Build review (game manager, 23 Dec 2026)
+VERDICT: good with risks. The rules are tight, replay is safe and balance is untouched.
+
+- Measured: 41 of 41 tests, `run.mjs` all OK with code 19e659aa. `node tests/balance.mjs`: change since the baseline 0 on every line, all 10 profiles, 200 games each. Exact, since `name` costs nothing and draws no `rnd()`. The bots never send `name`, so this only proves no balance change.
+- Review 1 findings: all addressed (letters only and `esc()`; `named` and `nameProblem`; the join page replays first, with loading and error paths; once-only kept on purpose, decision 6c; wording and examples; keyboard focus and Enter).
+- Findings, worst first:
+  1. Reasoned. The join page erased its own "No connection" and "Refused" messages within 1 s. **Fixed** (own line).
+  2. Reasoned. Portraits not in the repo. **Fixed**: Louis added them, shrunk to 384 px.
+  3. Reasoned. A wrong tap is permanent, and anyone with the link can name a friend's seat. A late friend gets no hint that the seat was named by someone else. Suggested: one soft line "You cannot change it afterwards". Not done: it is new screen text, Louis's call.
+  4. Reasoned. The 1-second redraw could eat a tap. **Not a bug**: `put()` rewrites the cards only when their HTML changed.
+  5. Reasoned. "é" typed as "e" plus an accent mark is refused ("Letters only"). Rare on phone keyboards, the reason shows. Accepted in the plan.
+- ASK PLAYERS:
+  1. "When you first opened the link, did you know that the name could not be changed afterwards? Did anyone tap the wrong captain or type a name they regretted?"
+  2. "Did you recognise your portrait as your captain, and did that make the station feel yours? Did you always know who did what in the messages?"
+  3. "If a friend joined late or never joined: did anyone find a captain already named by someone else? How did it feel?"
+
+### Diff review (fresh agent, 23 Dec 2026)
+Nothing from the spec missing apart from the portraits (since added). Determinism fine: fixed Latin-1 ranges with no `u` flag, `toLowerCase` only on Latin-1 letters, no `rnd()`, no sort, no Date, `names` and `named` last in S. Bugs found: the erased messages (fixed); the player's own accepted name showed "This captain already has a name" while `join()` read the list again (**fixed**: not while sending); "Sending…" has no time limit (same as `give()`, left); two orders whose ids commit out of order can still flip an entered phone's name (accepted risk, very rare). Extra: the game-start draft on this branch (committed with the docs on purpose), ship names escaped (justified). Also: the recorded game breaks on any deliberate rule change, like `EXPECTED`: `tests/fixtures/record.mjs` records it again from the same orders (CLAUDE.md rule 5).
+
