@@ -2,7 +2,7 @@
 import * as R from '../../rules.js';
 import { $ } from '../dom.js';
 import { garage } from '../local.js';
-import { paintOf } from '../icons.js';
+import { shipColour } from '../icons.js';
 import { T, W, calm, canvasTex, lit, flat, mesh, wipe } from '../world/kit.js';
 import { shipModel } from '../world/models.js';
 import { modKey } from '../world/sync.js';
@@ -247,7 +247,7 @@ export function renderGarage(now, dt) {
     view.key = key;
     view.keyShip = s.id;
     wipe(W.stand);
-    const m = shipModel(mods, paintOf(s));
+    const m = shipModel(mods, shipColour(s));
     m.scale.setScalar(2.9);
     m.traverse(o => {
       if (!o.isMesh) return;
@@ -269,7 +269,7 @@ export function renderGarage(now, dt) {
     view.parkedKey = parkedKey;
     wipe(W.parked);
     parked.forEach((x, i) => {
-      const m = shipModel(x.mods, paintOf(x));
+      const m = shipModel(x.mods, shipColour(x));
       m.scale.setScalar(2.3);
       m.position.set(i ? 6.4 : -6.2, 1, -6.6);
       m.rotation.y = i ? -0.7 : 0.8;

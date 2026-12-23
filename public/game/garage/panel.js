@@ -3,7 +3,7 @@ import * as R from '../../rules.js';
 import { $, put } from '../dom.js';
 import { garage } from '../local.js';
 import { give } from '../session.js';
-import { ICONS } from '../icons.js';
+import { ICONS, shipColour } from '../icons.js';
 import { myShips } from '../ui/text.js';
 import { drawNav } from '../ui/console.js';
 import { drawTech } from '../ui/tech.js';
@@ -85,7 +85,7 @@ export function drawGarage() {
   });
   put($('gCats'), cats.join(''));
   if (garage.cat === 'paint') {
-    put($('gMods'), R.PAINT.map(([name, color], i) => `<button class="sw" data-paint="${i}" aria-pressed="${s.paint === i}"><i style="background:${color}"></i>${name}</button>`).join(''));
+    put($('gMods'), R.PAINT.map(([name], i) => `<button class="sw" data-paint="${i}" aria-pressed="${s.paint === i}"><i style="background:${shipColour({...s, paint: i})}"></i>${name}</button>`).join(''));
   } else {
     put($('gMods'), R.MODS[garage.cat].list.map((x, i) => moduleCard(s, x, i)).join(''));
   }

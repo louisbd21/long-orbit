@@ -1,10 +1,12 @@
 /* The small SVG drawings of the console and the panels. */
 import * as R from '../rules.js';
 
-export const paintOf = s => R.PAINT[s.paint][1];
+// The colour of a ship everywhere it is drawn: its commander's colour until it is painted.
+// Paint 0 "Own colour" has no colour of its own
+export const shipColour = s => s.paint ? R.PAINT[s.paint][1] : R.CREW[s.by].color;
 
 export const shipIcon = s => `<svg viewBox="0 0 60 44" aria-hidden="true">
-  <path d="M30 8L56 34 50 40 30 32 10 40 4 34Z" fill="${paintOf(s)}"/>
+  <path d="M30 8L56 34 50 40 30 32 10 40 4 34Z" fill="${shipColour(s)}"/>
   <path d="M30 2C35 10 35 28 33 40H27C25 28 25 10 30 2Z" fill="#fff"/>
   <ellipse cx="30" cy="16" rx="2.4" ry="5" fill="#0b3238"/></svg>`;
 
