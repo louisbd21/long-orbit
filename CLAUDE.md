@@ -18,10 +18,10 @@ Read `docs/online-plan.md` before any work: decisions, status, next steps. Read 
   - `rules.js`: all the game rules. No drawing, no clock, no storage
   - `replay.js`: rebuilds a game from its seed and its orders
   - `test.html`, `test.js`: the replay tests, in the browser
-  - `game.html`, `game/`: the game page. `game/session.js` is its only door to S, `game/net.js` its only door to the database, `game/lobby.js` the New game and "Who are you?" pages, `game/clock.js` turns the real time into steps (1 game day = 8 real hours, each step run 15 s late). `game.html?g=<code>` opens a game. `game.html?test=fast` makes test games: 1 game day = 30 real seconds
+  - `game.html`, `game/`: the game page. `game/session.js` is its only door to S, `game/net.js` its only door to the database, `game/lobby.js` the New game and "Who are you?" pages (one card per captain, a name to join, portraits in `game/art/captain-1.png` to `captain-3.png`), `game/clock.js` turns the real time into steps (1 game day = 8 real hours, each step run 15 s late). `game.html?g=<code>` opens a game. `game.html?test=fast` makes test games: 1 game day = 30 real seconds
 - `database/setup.sql`: step 1, the counter table (already run). `database/games.sql`: step 3, the tables `games` and `orders`, the trigger that writes each order's step, the clock function, the rights. Run once in Supabase
 - `tests/run.mjs`: the same tests in the terminal
-- `tests/*.test.mjs`: one test per game rule, through `replay()` (`multiplayer.test.mjs`: the examples of the multiplayer spec). `tests/balance.mjs`: three bots, one per seat, play many games
+- `tests/*.test.mjs`: one test per game rule, through `replay()` (`multiplayer.test.mjs`: the examples of the multiplayer spec). `tests/fixtures/step3-game.json`: a game recorded with the rules of step 3, replayed by `captain-selection.test.mjs` to prove old games are unchanged. `tests/balance.mjs`: three bots, one per seat, play many games
 - `reference/solo-prototype.html`: copy of the solo game (22 Dec 2026). Read only. Take the 3D view and the UI from here
 
 ## Commands
@@ -42,6 +42,6 @@ Read `docs/online-plan.md` before any work: decisions, status, next steps. Read 
 2. A player changes the game only through an order listed in `ACTIONS` (`replay.js`). The screen never changes `S` directly.
 3. A refused order changes nothing and never crashes.
 4. Never change the rules or CONFIG while a real game is running: the replay would give another past.
-5. If a rule changes on purpose, the expected code in `test.js` changes too. Check that all the other tests pass, then update `EXPECTED`.
+5. If a rule changes on purpose, the expected code in `test.js` changes too. Check that all the other tests pass, then update `EXPECTED`, and record the old game's result again: `node tests/fixtures/record.mjs` (same orders, today's rules).
 6. Never put a secret in the repo: no `sb_secret_` key, no database password. The `sb_publishable_` key is public and fine.
 7. No personal task text in the database before there is a real login.
