@@ -7,8 +7,8 @@
 - [x] Step 2: fixed time steps and replay, written and tested in Node and Chrome. To confirm: `/test.html` gives the same code on every friend's phone and computer (iPhone and Firefox matter most).
 - [x] Step 2b (23 Dec 2026): `public/game.html`, the solo page split into small files that use `rules.js` and `replay.js`. Plays like the solo page, Mika and Noa still bots. Checked in headless Chrome, computer and phone size: a full game rebuilt from its orders with `replay()` gives the same fingerprint. To confirm: Louis plays it on his computer and phone.
 - [x] Step 2c (23 Dec 2026): real time, built on `feature/real-time` (`docs/features/real-time.md`). The game runs on the real clock from its start time, 1 game day = 8 real hours, saved in this browser as seed + start time + orders, rebuilt with `replay()` when the page opens. No pause, no fast. `game.html?test=fast`: 1 game day = 30 real seconds, in its own save. Next feature to plan: wrecks lost at the dock (build review finding 1, busy wins 64 to 48). To confirm: Louis plays it on his computer and phone.
-- [ ] Step 3: choose a commander, send ships and probes, see the others' ships.
-- [ ] Step 4: garage, tech, raids, lists, login.
+- [ ] Step 3: choose a commander, send ships and probes, see the others' ships. Spec approved 23 Dec 2026: `docs/features/multiplayer.md`. Next: `/build-feature multiplayer`.
+- [ ] Step 4: login, task text in the database, the database checks who may give an order for which commander. (Garage, tech, raids and lists for three commanders are in step 3.)
 - [ ] Step 5: play a first game over a few days.
 
 ## Decisions by Louis
@@ -22,6 +22,9 @@
 8. (23 Dec) To-do list in `game.html`, kept simple for now: ticking a task is an order (`task`). The text stays on the device (localStorage) and can be renamed at any time. The number of tasks is fixed when a game starts: no add or remove button until there is an order for it.
 9. (23 Dec) The tuning sliders are gone. Only "Show the whole map" (screen only) and "Restart" remain.
 10. (23 Dec) Real time: spec approved in `docs/features/real-time.md`. The game runs from a start time even with the page closed, the save is seed + start time + orders, a ship with no answer for 24 game hours turns home without risk, wrecks no longer stop the ship (new order `salvage`), raid warning 30 game hours (10 real hours). Coding plan approved the same day, built on `feature/real-time`. "While you were away" also shows when a hidden tab comes back.
+11. (23 Dec) Step 3, multiplayer: planned in parts in `docs/features/multiplayer-map.md`. Database and three devices from the start, rules changed at the same time (refused: rules first on one device). No new co-op features now: today's links (pot, lab, raids, bearings) must work between real people, new ideas come later.
+12. (23 Dec) After playing it online, the game feels slow to watch, but it stays at 1 game day = 8 real hours for now. What each action takes in real time, and the ways to speed it up: `docs/time-table.md`.
+13. (23 Dec) The `game-manager` agent runs on Sonnet (`model: sonnet` in `.claude/agents/game-manager.md`) to use fewer tokens. Its last three reviews on Opus cost 0.4 M to 3.9 M tokens re-read each. Check its next spec review against the earlier ones: if its judgement drops, go back to Opus.
 
 ## How the screen is built (steps 2b and 2c)
 - `game/session.js` is the only door to S. `give('send', {ship, cell, safe})` writes an order `{id, tick, by:0, ...}`, applies it with `applyOrder()` and keeps it. In step 3 this file sends the order to the database instead.
@@ -52,6 +55,17 @@ Both are fixed. With those fixes also applied to the solo code, 200 of 200 test 
 - `startGame()` puts the task texts in the setup. Before the setup goes to the database, send only the number of tasks (decision 7).
 - An order to add or remove a task (decision 8). Removing a task must check the boost again: the solo page forgot it.
 - New table for games and orders. Check on the database side who may give an order for which commander.
+
+## Backlog (features to plan later, not in step 3)
+- Wrecks lost at the dock (real-time build review finding 1, busy wins 64 to 48).
+- Tech tree UX review (Louis, 23 Dec). In step 3 the tech screen only adds who set the goal.
+- The first clue: what the telescope says about the planet's sector. Step 3 names the sector.
+- Bearings, as their own feature. Switched off in step 3.
+- New co-op features, once a first real game shows what is missing.
+- Balance for three commanders (multiplayer spec review 1): update `tests/balance.mjs` to 3 commanders, add a "real day" line to `docs/targets.md`, tune the numbers. Today: careful 59%, busy 15%, with no tasks 3%.
+- Tasks once per real day instead of every game day (8 real hours): review after the first games with friends.
+- Noise made clear for players, screen only (Louis, 23 Dec). Decisions so far in `docs/features/noise-map.md`. Paused at round 3, picked up after multiplayer, then the spec.
+- UX and UI polish: less text, one name per thing, screen only (Louis, 23 Dec). Decisions so far in `docs/features/ux-polish-map.md`. Paused at round 4 (order card almost settled), picked up later, then the spec.
 
 ## Services
 - Supabase free plan: the project is paused after 1 week without activity. Restore it from the dashboard before playing.

@@ -2,6 +2,7 @@
 name: game-manager
 description: Checks that the game stays playable and pleasant. Use for a spec review before coding, for a build review after coding, or whenever a number in CONFIG changes. Reports only, never edits.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 color: yellow
 ---
 
