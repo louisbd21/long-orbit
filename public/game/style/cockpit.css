@@ -1,0 +1,254 @@
+/* The window, the 3D view and the white hull around it */
+#ship {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+#view {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  touch-action: none;
+  cursor: grab;
+  display: block;
+}
+#view.drag {
+  cursor: grabbing;
+}
+#hull {
+  position: absolute;
+  inset: -14px;
+  width: calc(100% + 28px);
+  height: calc(100% + 28px);
+  pointer-events: none;
+}
+#strip {
+  stroke: #9fd6d6;
+  stroke-width: 2.5;
+  fill: none;
+}
+.raid #strip {
+  stroke: var(--alert);
+  stroke-width: 6;
+  animation: al 1s steps(2) infinite;
+}
+@keyframes al {
+  50% {
+    stroke: #8f2f27;
+  }
+}
+#lead {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Top plate: the time */
+#top {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(#fff,var(--hull2));
+  color: var(--ink);
+  padding: 6px 34px 8px;
+  clip-path: polygon(0 0,100% 0,calc(100% - 22px) 100%,22px 100%);
+  white-space: nowrap;
+}
+#top b {
+  font-size: 20px;
+  font-weight: 600;
+}
+#top small {
+  font-size: 14px;
+  color: var(--ink2);
+  display: inline-block;
+  min-width: 42px;
+}
+#speed {
+  display: flex;
+  gap: 2px;
+}
+#speed button {
+  width: 44px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+#speed svg {
+  width: 18px;
+  height: 18px;
+  fill: var(--ink2);
+}
+#speed [aria-pressed=true] {
+  background: var(--ink);
+}
+#speed [aria-pressed=true] svg {
+  fill: #fff;
+}
+
+/* Raid alert, ship questions and messages */
+#alerts {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 56px);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  z-index: 4;
+  pointer-events: none;
+}
+#alerts>* {
+  pointer-events: auto;
+}
+#raid {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+#ask {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: max-content;
+  background: #04242af2;
+  border: 2px solid var(--alert);
+  border-radius: 4px 18px 4px 18px;
+  padding: 14px 18px;
+  max-width: min(620px,calc(100% - 56px));
+}
+#ask p {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+#ask b {
+  color: var(--you);
+}
+#askB {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#askB button {
+  flex: 1 1 150px;
+}
+button.risk {
+  background: var(--alert);
+  color: #2b0905;
+}
+button.risk:hover {
+  background: #ff8a77;
+}
+#raid p {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+  background: #7a231fe6;
+  color: #fff;
+  padding: 8px 18px;
+  border-radius: 8px;
+}
+#raid button {
+  background: var(--alert);
+  color: #2b0905;
+}
+#say {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(620px,calc(100% - 64px));
+  text-align: center;
+  pointer-events: none;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: #04191fcc;
+  font-size: 17px;
+}
+
+/* Where the captain looks */
+#look {
+  position: absolute;
+  inset: auto 0;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  padding: 0 max(26px,3.2vw);
+}
+#look button {
+  pointer-events: auto;
+  background: #04191fb3;
+  color: var(--holo);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+}
+#look i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+#look svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+#where {
+  position: absolute;
+  left: max(30px,4vw);
+  top: 30px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+  pointer-events: none;
+  text-shadow: 0 0 8px #04191f;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+#bBest {
+  pointer-events: auto;
+  background: #04191fb3;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 15px;
+  padding: 8px 12px;
+}
+#bBest b {
+  color: var(--you);
+  font-size: 18px;
+}
+#where small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--soft);
+}
+#sys {
+  position: absolute;
+  right: max(30px,4vw);
+  top: 28px;
+  background: #04191fb3;
+  border-radius: 8px;
+}
+#sys:hover,
+#look button:hover {
+  background: #0b3238;
+}

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Long Orbit</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&display=swap">
+<!-- The order matters: each file can override the ones before it -->
+<link rel="stylesheet" href="game/style/base.css">
+<link rel="stylesheet" href="game/style/cockpit.css">
+<link rel="stylesheet" href="game/style/panels.css">
+<link rel="stylesheet" href="game/style/garage.css">
+<link rel="stylesheet" href="game/style/dash.css">
+</head>
+<body>
+<div id="ship">
+
+  <!-- The window: the 3D view, the line from a hex to its order card, the white hull -->
+  <canvas id="view" aria-label="View of the star system through the cockpit window. Tap a hex to give an order there."></canvas>
+  <svg id="lead" aria-hidden="true"><path id="leadP" fill="none" stroke="#d9f4f2" stroke-width="1.5"/></svg>
+  <svg id="hull" aria-hidden="true">
+    <defs>
+      <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#e6edee"/><stop offset="1" stop-color="#b9c8cb"/></linearGradient>
+      <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path id="glare" fill="url(#gg)"/>
+    <path id="body" fill="url(#gh)" fill-rule="evenodd"/>
+    <path id="bevel" fill="none" stroke="#8ea4a9" stroke-width="7"/>
+    <path id="strip"/>
+    <path id="seams" fill="none" stroke="#a9babd" stroke-width="1.5"/>
+  </svg>
+
+  <!-- Where the captain looks -->
+  <div id="where"><span id="whereT">Your sector</span><button id="bBest" class="line" hidden></button></div>
+  <button id="sys" class="line">Whole system</button>
+  <div id="look"><button id="lkL" class="line"></button><button id="lkR" class="line"></button></div>
+
+  <!-- Top plate: day, hour and speed -->
+  <div id="top">
+    <h1 hidden>Long Orbit</h1>
+    <div><b id="vDay">Day 1</b> <small id="vHour">00:00</small></div>
+    <div id="speed" role="group" aria-label="Game speed">
+      <button data-sp="0" id="sp0" aria-label="Pause"><svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button>
+      <button data-sp="1" id="sp1" aria-label="Play"><svg viewBox="0 0 18 18"><path d="M4 2l12 7-12 7z"/></svg></button>
+      <button data-sp="4" id="sp4" aria-label="Fast"><svg viewBox="0 0 18 18"><path d="M1 3l8 6-8 6zM9 3l8 6-8 6z"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Raid alert and messages -->
+  <div id="alerts"><div id="raid" role="alert" hidden><p id="raidTxt"></p><button id="bShield"></button></div></div>
+  <p id="say" aria-live="polite"></p>
+
+  <!-- The order card next to the chosen hex, and the end screen -->
+  <div id="order" hidden><button class="x" id="oX" aria-label="Close">×</button><div id="oInfo"></div><div id="oActs"></div></div>
+  <div id="end" hidden><div><h2 id="endT"></h2><p id="endP"></p><div id="rank"></div><button id="bAgain">Start a new system</button></div></div>
+
+  <!-- Glass sheets -->
+  <div class="sheet" id="shTodo" hidden>
+    <button class="x" data-close aria-label="Close">×</button>
+    <h2>My real-life list</h2>
+    <p class="soft" id="todoNote"></p>
+    <div id="tasks"></div>
+    <button class="line" id="bAddTask">Add a task</button>
+    <div id="boost" class="acts" hidden><b>List finished. Pick one boost:</b><button data-boost="data">+8 data for the lab</button><button data-boost="probe">Refill the probe rack</button><button data-boost="hush">Noise −30</button></div>
+    <p class="soft" id="todoHint">Sample tasks: replace them with yours. In this fast version the list resets every game day.</p>
+  </div>
+  <div class="sheet" id="shFleet" hidden>
+    <button class="x" data-close aria-label="Close">×</button>
+    <h2>Fleet</h2>
+    <ul id="fleet"></ul>
+    <div class="ship" id="rackBox"></div>
+  </div>
+  <div class="sheet" id="shTech" hidden>
+    <div id="tTop"><h2>Tech</h2><span id="tData"></span><button data-close>Back to the map</button></div>
+    <div id="techBody"><div><h3 id="techT"></h3><div class="bar" id="techB" hidden><i id="techBi"></i></div><p id="techP"></p><div class="scroll"><div id="tree"></div></div></div></div>
+  </div>
+  <div class="sheet" id="shCrew" hidden>
+    <button class="x" data-close aria-label="Close">×</button>
+    <h2>Commanders</h2>
+    <p class="soft" id="crewNote">You win or lose together. Points decide who is named best commander.</p>
+    <ul id="crew"></ul>
+    <details open><summary>Clues</summary><ul id="clues"></ul></details>
+    <div class="acts"><button class="line" id="bRepair"></button></div>
+    <details id="tuneBox"><summary>Tuning</summary><div class="acts"><button class="line" id="bReveal">Show or hide the whole map</button><button class="line" id="bRestart">Restart with a new system</button></div></details>
+  </div>
+
+  <!-- The console -->
+  <div id="dash">
+    <nav id="tabs" aria-label="Console sections">
+      <button data-sec="map" id="kMap" aria-current="page"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l6 3.500v7L16 17l-6-3.500v-7zM10 13.500L16 17v7l-6 3.500L4 24v-7zM22 13.500l6 3.500v7l-6 3.500-6-3.500v-7z"/></svg><span>Map</span><small id="nMap"></small></button>
+      <button data-sec="garage" id="kFleet" aria-current="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 27V13l12-8 12 8v14"/><path d="M10 27V17h12v10M10 22h12"/></svg><span>Garage</span><small id="nGar"></small></button>
+      <button data-sec="tech" id="kTech" aria-current="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="16" r="3.500"/><circle cx="25" cy="7" r="3.500"/><circle cx="25" cy="25" r="3.500"/><path d="M10.500 16H16M21.500 7H16v18h5.500"/></svg><span>Tech</span><small id="nTech"></small></button>
+    </nav>
+    <div id="bays"></div>
+    <div id="gauges"></div>
+    <div id="keys">
+      <button data-sheet="shTodo" id="kTodo" aria-expanded="false"><b id="kT">0/3</b>My list</button>
+      <button data-sheet="shCrew" id="kCrew" aria-expanded="false"><b id="kP">0</b>Crew</button>
+    </div>
+  </div>
+
+  <!-- The garage, over the whole window -->
+  <div id="garage" hidden><div id="gStage"></div><div id="gTop"><h2>Garage</h2><div id="gTabs" role="group" aria-label="Ship"></div><span id="gOre"></span><button id="gX">Back to the map</button></div><div id="gStats"></div><div id="gBot"><div id="gMods"></div><div id="gCats" role="group" aria-label="Part of the ship"></div></div></div>
+
+  <!-- What follows the finger while dragging from the console -->
+  <div id="ghost" hidden></div>
+  <div id="aim" hidden></div>
+
+  <!-- A ship's question. Last in #ship so it sits above the sheets (the solo page moved it here with JavaScript) -->
+  <div id="ask" role="alert" hidden><p id="askT"></p><div id="askB"></div></div>
+</div>
+
+<!-- Same Three.js as the solo page. It sets window.THREE, which the modules read -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+</body>
+</html>

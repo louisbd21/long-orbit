@@ -1,0 +1,86 @@
+/* White hull, petrol glass, one coral alert colour. Green is only for the living planet. */
+:root {
+  color-scheme: dark;
+  --ink: #0b3238;
+  --ink2: #476a70;
+  --hull: #f3f6f6;
+  --hull2: #cfdadc;
+  --glass: #062a30;
+  --holo: #d9f4f2;
+  --soft: #a5cccc;
+  --you: #ffd35c;
+  --mika: #ff9fb8;
+  --noa: #8fdcf5;
+  --alert: #ff6f59;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: #04191f;
+  color: var(--holo);
+  font: 16px/1.4 Saira,"Segoe UI",sans-serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+button {
+  font: 600 16px/1.2 Saira,"Segoe UI",sans-serif;
+  color: var(--ink);
+  background: var(--hull);
+  border: 0;
+  border-radius: 22px;
+  padding: 10px 18px;
+  min-height: 44px;
+  cursor: pointer;
+}
+button:hover {
+  background: #fff;
+}
+button:active {
+  transform: scale(.97);
+}
+button:disabled {
+  background: #ffffff1f;
+  color: var(--soft);
+  cursor: not-allowed;
+}
+button.line {
+  background: transparent;
+  color: var(--holo);
+  box-shadow: inset 0 0 0 1.5px #d9f4f280;
+}
+button.line:hover {
+  background: #d9f4f21f;
+}
+:focus-visible {
+  outline: 3px solid var(--you);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none!important;
+}
+@media (prefers-reduced-motion:reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none!important;
+    transition: none!important;
+  }
+}
