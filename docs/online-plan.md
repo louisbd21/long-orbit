@@ -25,7 +25,7 @@
 11. (23 Dec) Step 3, multiplayer: planned in parts in `docs/features/multiplayer-map.md`. Database and three devices from the start, rules changed at the same time (refused: rules first on one device). No new co-op features now: today's links (pot, lab, raids, bearings) must work between real people, new ideas come later.
 12. (23 Dec) After playing it online, the game feels slow to watch, but it stays at 1 game day = 8 real hours for now. What each action takes in real time, and the ways to speed it up: `docs/time-table.md`.
 13. (23 Dec) The `game-manager` agent runs on Sonnet (`model: sonnet` in `.claude/agents/game-manager.md`) to use fewer tokens. Its last three reviews on Opus cost 0.4 M to 3.9 M tokens re-read each. Check its next spec review against the earlier ones: if its judgement drops, go back to Opus.
-14. (23 Dec) Own colour: spec approved in `docs/features/own-colour.md`. Each ship shows in its commander's colour everywhere (map, dock, rack, list, garage) until it is painted, then its paint shows everywhere on every device. Paint 0 "Butter" becomes "Own colour". Screen only. Replaces the step 3 decision "paint shows only in the garage".
+14. (23 Dec) Own colour: built in `docs/features/own-colour.md`, on main. Each ship shows in its commander's colour everywhere (map, dock, rack, list, garage) until it is painted, then its paint shows everywhere on every device. Paint 0 "Butter" becomes "Own colour". Screen only. Replaces the step 3 decision "paint shows only in the garage".
 15. (23 Dec) Top bar simplified, screen only, spec approved (`docs/features/top-bar.md`): the time plate shows only the day and hour. "Next step in X min" and the commanders strip (points, lists, "last order X ago") go. Points and lists stay in the Crew sheet. After the first game with friends, ask if they missed knowing who played last: if yes, "last order X ago" comes back in the Crew sheet.
 16. (23 Dec) Captain selection, a small feature before step 4: `docs/features/captain-selection.md` (draft). The join page shows each seat's portrait, and each player gives their captain a name once, as a new order `name`, seen by all. Letters only, 12 at most, no two the same. Portraits in `public/game/art/captain-1.png` to `captain-3.png`.
 
@@ -57,7 +57,6 @@ Both are fixed. With those fixes also applied to the solo code, 200 of 200 test 
 - Check on the database side who may give an order for which commander (step 4, with the login).
 
 ## Backlog (features to plan later, not in step 3)
-- Own colour: spec approved (23 Dec), to build with `/build-feature own-colour`.
 - Wrecks lost at the dock (real-time build review finding 1, busy wins 64 to 48).
 - Tech tree UX review (Louis, 23 Dec). In step 3 the tech screen only adds who set the goal.
 - The first clue: what the telescope says about the planet's sector. Step 3 names the sector.

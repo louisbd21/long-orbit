@@ -243,7 +243,7 @@ Tests: 26/26 rule tests, replay tests pass, code 83d901a5 (was 5a8af883: the bot
 3. "When the clue named one friend's sector, what did the other two do? Did it feel like a team plan or like watching?"
 
 ## Coding plan
-Approved by Louis on 23 Dec 2026, with his three answers: the database computes the step of an order, paint shows only in the garage, `tests/balance.mjs` plays three seats. Branch `feature/multiplayer`.
+Approved by Louis on 23 Dec 2026, with his three answers: the database computes the step of an order, paint shows only in the garage (replaced on 23 Dec by `own-colour.md`: commander's colour until painted, then the paint everywhere), `tests/balance.mjs` plays three seats. Branch `feature/multiplayer`.
 
 **Slices** (each one tried with three tabs, `?test=fast`)
 1. **One game, many tabs (database).** Test: a phone runs step 48 only 15 real seconds after 8 real hours. Files: `database/setup.sql` (tables `games`, `orders`, clock function, rights), new `game/net.js` (only door to Supabase), `session.js`, `game.html`, `ui/sections.js`, `ui/sheets.js`, `rules.js` (setup holds task counts), `TASKS0` moves to `tasks.js`. Try: two tabs, Louis and Mika; the Kestrel moves in both, same fingerprint. Mika's orders still refused.

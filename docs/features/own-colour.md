@@ -1,5 +1,5 @@
 # Own colour: each commander's ships in their colour
-Status: plan approved (23 Dec 2026)
+Status: built (23 Dec 2026). To do by Louis: the three-tab check by eye (examples 6 and 7)
 
 ## Question this feature answers
 Does each commander recognise their own ships at a glance?
@@ -92,8 +92,32 @@ Other checks: the friend's ship card in `order.js:65` uses the crew colour via `
 2. Mika, paint one ship Coral and keep the other in your own colour. Can you tell them apart on your phone in daylight, and can Louis tell Coral from Mika's pink?
 3. Noa, paint a ship Ice. Is it confusing that it looks the same as "Own colour"? Does anyone mistake it for another player's ship?
 
+### Build review 1 (23 Dec 2026)
+VERDICT: good to go
+
+In one sentence: the build does what the spec says and what spec review 1 asked for, the replay is unchanged, and nothing makes things worse for the players.
+
+**Checks (measured)**
+- `node tests/run.mjs`: all OK, code 367b618b, same as the baseline.
+- `node --test "tests/*.test.mjs"`: 31/31 pass (27 before, plus 4 new in `tests/own-colour.test.mjs`). `EXPECTED` did not move.
+- Balance not run: bots do not paint and no rule changed.
+- Review 1 asks: berth uses `shipColour(s)` (sync.js:150); one shared helper `shipColour` in icons.js, used by `shipIcon` (rack, list, drag ghost), the stand and parked ships (hangar.js), ships in flight and docked (sync.js), the swatches (panel.js); swatch 0 uses `shipColour({...s, paint: i})`; `PAINT[0]` is `['Own colour', null]`, so a leak shows as a null colour, not a wrong yellow. No other direct read of `PAINT[..][1]` or `CREW[..].color` draws a ship. A repaint rebuilds the map model (`modKey` includes `s.paint`); the berth is rebuilt on every sync. `rules.js` has one display-string change only.
+
+**Findings**
+1. Reasoned, minor: the tests do not cover the map. The 4 tests cover `shipColour` only. The berth and the in-flight draw, the bug of review 1, are checked by eye only (examples 6 and 7). Nothing would catch a future change that puts `R.CREW[s.by].color` back in sync.js. Smallest fix: do the three-tab try from the plan (paint Mika 1 Plum, fly, dock), then note in the spec that it was checked.
+2. Reasoned, accepted risk: Noa has two identical swatches ("Own colour" and "Ice"). Louis has no yellow paint any more. Both known and accepted in review 1.
+3. Reasoned, to watch: pink against Coral, and Pearl or Ice on the pale garage background, on a phone. The fallback (a ring in the commander's colour) is in "Out of scope".
+4. Reasoned, minor: Louis now has 5 real paints plus "Own colour". Not a loss: the same yellow.
+
+**Ask players**
+1. Without tapping, point to your own ships on the map, some docked and some flying. Do you hesitate on any of them?
+2. Mika, paint one ship Coral and keep the other in your own colour. Can you tell them apart on your phone, and can Louis tell Coral from your pink?
+3. Noa, paint a ship Ice. Does it look the same as "Own colour"? Does anyone take it for another player's ship?
+
+**Diff review (fresh agent, 23 Dec):** no CLAUDE.md rule broken, nothing extra beyond the spec. Missing was paperwork only (this status, the plan, the note in `multiplayer.md`, the `rules.js` note in a commit message), now done. Not covered by a test, accepted: the garage label "Own colour" and the friend's ship card, which come from code the tests do not reach.
+
 ## Coding plan
-Approved by Louis on 23 Dec 2026. Built on `main` (Louis's choice).
+Approved by Louis on 23 Dec 2026. Built by mistake on `feature/top-bar` (another session had switched the branch), then copied to `main` and pushed with the top bar (Louis's choice).
 
 One function, `shipColour(s)` in `public/game/icons.js`: the commander's colour if `paint` is 0, else the paint's colour. Every place that draws a ship calls it.
 
