@@ -24,7 +24,7 @@ export const CONFIG = {
   askWait: 24, // game hours a ship waits for an answer, then comes home if a safe way fits its fuel
   comet: {first:14, every:15, max:3, hours:2, crash:0.4, ice:15},
   // probes: reach, chance to be right, chance of a false alarm, width
-  rack: 3, reload: 10, probeCost: 6, probeNoise: 3, probeHours: 0.45,
+  rack: 3, reload: 10, probeCost: 6, probeNoise: 3, probeHours: 0.225,
   probe: [{reach:7, hit:0.72, miss:0.24, wide:1}, {reach:10, hit:0.8, miss:0.17, wide:1}, {reach:13, hit:0.88, miss:0.1, wide:1.9}],
   // data brought home pays for technologies
   data: {hex:1, planet:5, wreck:4, belt:2, storm:2, nest:3},
