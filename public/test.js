@@ -7,41 +7,45 @@ import * as R from './rules.js';
 import { applyOrder, replay, fingerprint } from './replay.js';
 
 const GAMES = 20, TICKS = 12 * 48; // 12 game days of 48 half-hours
-export const EXPECTED = '5a8af883'; // the code of all 20 games on the machine where this was written
+export const EXPECTED = '367b618b'; // the code of all 20 games on the machine where this was written
 
 function dice(seed){ return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function wishes(roll){ // what the test player wants to do now
+function wishes(roll){ // what the three test players want to do now. by: who gives the order
   const S = R.S, out = [], pick = a => a[Math.floor(roll() * a.length)], chance = p => roll() < p;
-  for (const s of S.ships.filter(s => s.by === 0)) {
-    if (s.ask && chance(0.03)) out.push({type:'answer', ship:s.id, choice:pick(R.options(s))[0]}); // low, so some questions wait 24 h and time out
-    for (const cell of s.wrecks) if (chance(0.1)) out.push({type:'salvage', ship:s.id, cell, choice:pick(['ore', 'log'])});
+  for (const s of S.ships) {
+    const by = s.by, wish = w => out.push({by, ...w});
+    if (s.ask && chance(0.03)) wish({type:'answer', ship:s.id, choice:pick(R.options(s))[0]}); // low, so some questions wait 24 h and time out
+    for (const cell of s.wrecks) if (chance(0.1)) wish({type:'salvage', ship:s.id, cell, choice:pick(['ore', 'log'])});
     if (R.free(s) && chance(0.3)) {
-      const goals = S.cells.filter(c => c.by === 0 && c.vis < 2 && R.dist(c, S.cells[R.DOCK[0]]) <= R.spec(s).range);
-      if (goals.length) out.push({type:'send', ship:s.id, cell:pick(goals).id, safe:chance(0.6)});
+      const goals = S.cells.filter(c => c.vis < 2 && R.dist(c, S.cells[R.DOCK[by]]) <= R.spec(s).range); // any sector
+      if (goals.length) wish({type:'send', ship:s.id, cell:pick(goals).id, safe:chance(0.6)});
     }
-    if (s.st === 'out' && chance(0.01)) out.push({type:'recall', ship:s.id});
-    if (s.st === 'lost' && chance(0.2)) out.push({type:'rebuild', ship:s.id});
-    if (s.st === 'dock' && chance(0.2)) { const slot = pick(Object.keys(R.MODS)); out.push({type:'install', ship:s.id, slot, part:Math.floor(roll() * R.MODS[slot].list.length)}); }
-    if (chance(0.01)) out.push({type:'paint', ship:s.id, color:Math.floor(roll() * R.PAINT.length)});
+    if (s.st === 'out' && chance(0.01)) wish({type:'recall', ship:s.id});
+    if (s.st === 'lost' && chance(0.2)) wish({type:'rebuild', ship:s.id});
+    if (s.st === 'dock' && chance(0.2)) { const slot = pick(Object.keys(R.MODS)); wish({type:'install', ship:s.id, slot, part:Math.floor(roll() * R.MODS[slot].list.length)}); }
+    if (chance(0.01)) wish({type:'paint', ship:s.id, color:Math.floor(roll() * R.PAINT.length)});
   }
   if (chance(0.08)) out.push({type:'probe', angle:chance(0.5) ? Math.floor(roll() * 12) * 0.5235987755982988 : Math.round(roll() * 6283) / 1000}); // half of them exactly along the hex lines, the hardest case
   if (!S.goal && chance(0.2)) out.push({type:'tech', tech:pick(Object.keys(R.TECH))});
-  if (chance(0.1)) { const sites = S.cells.filter(c => c.by === 0 && c.vis === 2 && !c.harv && R.KINDS[c.kind].res); if (sites.length) out.push({type:'harvest', cell:pick(sites).id}); }
+  if (chance(0.1)) { const sites = S.cells.filter(c => c.vis === 2 && !c.harv && R.KINDS[c.kind].res); if (sites.length) out.push({type:'harvest', cell:pick(sites).id}); }
   if (S.raid && chance(0.15)) out.push({type:'shield'});
   if (S.hull < 100 && chance(0.05)) out.push({type:'repair'});
-  if (chance(0.08)) out.push({type:'task', task:Math.floor(roll() * S.todo.length), done:chance(0.9)});
-  if (S.boost && chance(0.3)) out.push({type:'boost', boost:pick(['data', 'probe', 'hush'])});
-  if (chance(0.01)) out.push({type:'bearing', mate:Math.floor(roll() * 2)});
-  return out;
+  const by = Math.floor(roll() * 3); // a commander and their own list. Sometimes a task beyond it: refused
+  if (chance(0.08)) out.push({by, type:'task', task:Math.floor(roll() * (S.todo[by].length + 1)), done:chance(0.9)});
+  if (chance(S.boost[by] ? 0.3 : 0.02)) out.push({by, type:'boost', boost:pick(['data', 'probe', 'hush'])}); // refused without a full list
+  if (chance(0.01)) out.push({type:'bearing', mate:Math.floor(roll() * 2)}); // switched off: always refused
+  if (chance(0.01)) out.push({by:1, type:'send', ship:0, cell:3, safe:true}); // not Mika's ship: always refused
+  return out.map(w => ({by:Math.floor(roll() * 3), ...w})); // the station's orders come from anyone
 }
 
 export function playLive(seed){ // play once, and write down every order
-  const setup = {seed, tasks:R.TASKS0}, roll = dice(seed + 1000), orders = [], used = {};
+  const seats = seed % 4 ? [0, 1, 2] : [0, 1]; // one game in four without Noa: her orders are refused
+  const setup = {seed, seats, tasks:[3, 3, seats.length > 2 ? 3 : 0]}, roll = dice(seed + 1000), orders = [], used = {};
   R.newGame(setup);
   while (!R.S.over && R.S.tick < TICKS) {
     for (const w of wishes(roll)) {
-      const o = {id:orders.length + 1, tick:R.S.tick, by:0, ...w};
+      const o = {id:orders.length + 1, tick:R.S.tick, ...w};
       orders.push(o);
       if (applyOrder(o)) used[o.type] = (used[o.type] || 0) + 1;
       if (R.S.over) break;

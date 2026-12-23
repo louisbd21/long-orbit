@@ -41,6 +41,8 @@
     <div><b id="vDay">Day 1</b> <small id="vHour">00:00</small></div>
     <small id="vNext"></small>
   </div>
+  <!-- The commanders who play: points and list today -->
+  <div id="crewStrip" aria-label="Commanders"></div>
 
   <!-- Raid alert and messages -->
   <div id="alerts"><div id="raid" role="alert" hidden><p id="raidTxt"></p><button id="bShield"></button></div><div id="wreck" role="status" hidden><p id="wreckT"></p><div id="wreckB"></div></div></div>
@@ -48,7 +50,7 @@
 
   <!-- The order card next to the chosen hex, and the end screen -->
   <div id="order" hidden><button class="x" id="oX" aria-label="Close">×</button><div id="oInfo"></div><div id="oActs"></div></div>
-  <div id="end" hidden><div><h2 id="endT"></h2><p id="endP"></p><div id="rank"></div><button id="bAgain">Start a new system</button></div></div>
+  <div id="end" hidden><div><h2 id="endT"></h2><p id="endP"></p><div id="rank"></div><button id="bAgain">New game</button></div></div>
   <div id="away" hidden><div><h2>While you were away</h2><ul id="awayL"></ul><button id="bAway">Back to the station</button></div></div>
 
   <!-- Glass sheets -->
@@ -77,7 +79,7 @@
     <ul id="crew"></ul>
     <details open><summary>Clues</summary><ul id="clues"></ul></details>
     <div class="acts"><button class="line" id="bRepair"></button></div>
-    <details id="tuneBox"><summary>Tuning</summary><div class="acts"><button class="line" id="bReveal">Show or hide the whole map</button><button class="line" id="bRestart">Restart with a new system</button></div></details>
+    <details id="tuneBox"><summary>Game</summary><p class="soft" id="gameInfo"></p><div class="acts"><button class="line" id="bReveal">Show or hide the whole map</button><button class="line" id="bRestart">New game (this one goes on)</button></div></details>
   </div>
 
   <!-- The console -->
@@ -102,10 +104,16 @@
   <div id="ghost" hidden></div>
   <div id="aim" hidden></div>
 
+  <!-- Before a game opens: New game, its link, or who you are -->
+  <div id="lobby" hidden><div id="lobbyBox"></div></div>
+
   <!-- A ship's question. Last in #ship so it sits above the sheets (the solo page moved it here with JavaScript) -->
   <div id="ask" role="alert" hidden><p id="askT"></p><div id="askB"></div></div>
 </div>
 
+<!-- The Supabase library, same as index.html. "integrity" makes the browser refuse a changed file -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"
+  integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <!-- Same Three.js as the solo page. It sets window.THREE, which the modules read -->
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <!-- Modules run after the page and after the script above -->

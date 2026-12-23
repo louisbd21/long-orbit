@@ -1,5 +1,6 @@
 /* The captain's view: at the seat, flying along with a ship, or above the whole system. */
 import * as R from '../../rules.js';
+import { me } from '../session.js';
 import { $ } from '../dom.js';
 import { T, W, calm } from './kit.js';
 import { shipPos } from './sync.js';
@@ -23,7 +24,7 @@ export function place(x, z, d, p, az) {
 // with the station still visible at the bottom of the window
 function seat(widthLimit, K) {
   const v = new T.Vector3();
-  const a = R.MID[0];
+  const a = R.MID[me()];
   const project = (f, l = 0) => v.set(Math.cos(a) * f - Math.sin(a) * l, 0, Math.sin(a) * f + Math.cos(a) * l).project(W.cam);
   const at = (f, d, p) => place(Math.cos(a) * f, Math.sin(a) * f, d, p, a);
   let bestError = 9;
@@ -152,5 +153,5 @@ export function seatBack() {
   V.goOver = 0;
   V.zoom = 1;
   V.fwd = W.fwd;
-  V.goAz = R.MID[0];
+  V.goAz = R.MID[me()];
 }

@@ -1,6 +1,7 @@
 /* The map seen through the window: renderer, sky, hex tiles, borders and the station.
    Built once. syncWorld() then recolours it to match S. */
 import * as R from '../../rules.js';
+import { me } from '../session.js';
 import { T, W, canvasTex, glow, lit, flat, mesh, RIM_VERTEX } from './kit.js';
 import { V } from './camera.js';
 
@@ -12,10 +13,10 @@ export function buildWorld(canvas) {
     W[k] = new T.Group();
     W.scene.add(W[k]);
   }
-  V.az = R.MID[0];
+  V.az = R.MID[me()];
   W.scene.add(new T.AmbientLight('#9fc9cc', 0.4));
   // A far sun, on the captain's left
-  const a = R.MID[0];
+  const a = R.MID[me()];
   const sun = new T.DirectionalLight('#ffe9d2', 0.88);
   sun.position.set(Math.sin(a) - Math.cos(a) * 0.45, 0.85, -Math.cos(a) - Math.sin(a) * 0.45);
   W.scene.add(sun);

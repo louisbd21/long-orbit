@@ -3,9 +3,9 @@
 import * as R from '../../rules.js';
 import { T, W, calm, glow, flat, mesh, wp, wipe, line, label } from './kit.js';
 import { model, shipMesh, shipModel, cometMesh } from './models.js';
+import { me } from '../session.js';
 import { border } from './scene.js';
 import { local, shownT } from '../local.js';
-import { paintOf } from '../icons.js';
 import { myShips } from '../ui/text.js';
 
 // The look of a ship: its parts and its paint. A new key means a new model
@@ -30,7 +30,7 @@ function tileColors(c, see, bad) {
   }
   if (see === 2) return ['#0c4348', '#4fb0b2'];
   if (see === 1) return ['#08282d', '#2a7276'];
-  return ['#010a0c', c.by === 0 ? '#0d383d' : '#0a2a2f'];
+  return ['#010a0c', c.by === me() ? '#0d383d' : '#0a2a2f'];
 }
 
 // A small white diamond: "a sensor saw something here, but no ship went"
@@ -53,7 +53,7 @@ function marker(i) {
 export function syncWorld() {
   const S = R.S;
   W.sig ??= {};
-  W.p0 = 1 / Math.max(1, S.cells.filter(c => c.by === 0 && c.ring >= R.CONFIG.lifeFrom).length);
+  W.p0 = 1 / Math.max(1, S.cells.filter(c => c.by === S.life && c.ring >= R.CONFIG.lifeFrom).length); // the sector the clue names
   const C = new T.Color();
   let changed = false;
   S.cells.forEach((c, i) => {
@@ -75,7 +75,7 @@ export function syncWorld() {
     if (old) W.models.remove(old);
     let m = null;
     if ((see === 2 && c.kind !== 'empty') || bad) m = model(c);
-    else if (see === 1 && c.kind !== 'empty' && c.w <= 0 && !(c.by === 0 && c.ring >= R.CONFIG.lifeFrom)) m = marker(i);
+    else if (see === 1 && c.kind !== 'empty' && c.w <= 0 && !(c.by === S.life && c.ring >= R.CONFIG.lifeFrom)) m = marker(i);
     if (!m) return;
     const [x, z] = R.pos(c);
     m.position.set(x, 0, z);
@@ -99,9 +99,9 @@ export function syncWorld() {
   if (W.rng !== range) {
     W.rng = range;
     wipe(W.reach);
-    const dock = S.cells[R.DOCK[0]];
-    const inRange = S.cells.filter(c => c.by === 0 && R.dist(c, dock) <= range);
-    W.reach.add(border(inRange, '#f3f6f6', 0.06, 0.84, 0.05, x => x && x.by === 0));
+    const dock = S.cells[R.DOCK[me()]];
+    const inRange = S.cells.filter(c => R.dist(c, dock) <= range); // in every sector: they are open
+    W.reach.add(border(inRange, '#f3f6f6', 0.06, 0.84, 0.05, x => !!x));
     // The camera frames the sector up to the longest range: a new tank moves the seat back
     const top = Math.max(...myShips().map(s => R.spec(s).range));
     if (W.top !== top) {
@@ -134,7 +134,7 @@ export function shipPos(s) {
 // Each docked ship sits against its pier
 function syncBerths() {
   const S = R.S;
-  const key = S.ships.map(s => s.id + s.st + (s.by ? '' : modKey(s))).join();
+  const key = S.ships.map(s => s.id + s.st + modKey(s)).join();
   if (W.berthK === key) return;
   W.berthK = key;
   if (!W.berth) {
@@ -146,11 +146,11 @@ function syncBerths() {
   S.ships.forEach(s => {
     const k = count[s.by]++;
     if (s.st !== 'dock') return;
-    const m = s.by ? shipMesh(R.CREW[s.by].color) : shipModel(s.mods, paintOf(s));
+    const m = shipModel(s.mods, R.CREW[s.by].color);
     const a = R.MID[s.by];
     const along = k > 1 ? 1.25 : 1.85;
     const side = (k % 2 ? 1 : -1) * 0.74;
-    m.scale.setScalar(s.by ? 0.62 : 0.78);
+    m.scale.setScalar(0.78);
     m.position.set(Math.cos(a) * along - Math.sin(a) * side, 0.1, Math.sin(a) * along + Math.cos(a) * side);
     m.rotation.y = Math.PI / 2 - a;
     W.berth.add(m);
@@ -164,15 +164,16 @@ export function syncShips() {
   W.fleet ??= {};
   for (const s of S.ships) {
     let m = W.fleet[s.id];
-    if (m && !s.by && m.userData.k !== modKey(s)) {
+    if (m && m.userData.k !== modKey(s)) {
       W.ships.remove(m);
       m = null;
     }
     if (!m) {
-      m = s.by ? shipMesh(R.CREW[s.by].color) : shipModel(s.mods, paintOf(s));
+      m = shipModel(s.mods, R.CREW[s.by].color); // in its commander's colour. Paint shows in the garage
       W.fleet[s.id] = m;
-      m.userData.k = s.by ? '' : modKey(s);
-      m.scale.setScalar(s.by ? 1.25 : 1.45);
+      m.userData.k = modKey(s);
+      m.userData.ship = s.id; // a tap on it shows its card
+      m.scale.setScalar(1.45);
       W.ships.add(m);
     }
     m.visible = s.st === 'out' && !(S.over && S.over.won);
@@ -199,7 +200,7 @@ export function syncShips() {
 // Current trips: yellow going out, white coming home, red glow at a danger
 function syncRoutes() {
   const S = R.S;
-  const out = S.ships.filter(s => !s.by && s.st === 'out');
+  const out = S.ships.filter(s => s.by === me() && s.st === 'out');
   const key = out.map(s => [s.id, s.pos, s.route.length, s.home, !!s.ask].join()).join('|') + S.ver;
   if (W.trk === key) return;
   W.trk = key;
@@ -357,7 +358,7 @@ export function drawPlan(s, to, hi) {
   W.planK = key;
   wipe(W.plan);
   if (!key) return;
-  const from = s.st === 'dock' ? R.DOCK[0] : R.moving(s) ? s.route[0] : s.pos;
+  const from = s.st === 'dock' ? R.DOCK[s.by] : R.moving(s) ? s.route[0] : s.pos;
   local.routes.forEach((p, i) => {
     const on = hi === null || hi === i;
     const color = p.far ? '#ff6f59' : i ? '#d9f4f2' : '#ffd35c';

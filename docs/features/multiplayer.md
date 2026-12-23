@@ -1,5 +1,5 @@
 # Multiplayer: three commanders, three phones, one game
-Status: spec approved (23 Dec 2026)
+Status: built (23 Dec 2026), on `feature/multiplayer`, not merged
 
 Step 3 of `docs/online-plan.md`. The decisions were made in rounds, see `docs/features/multiplayer-map.md`.
 
@@ -217,5 +217,62 @@ How I measured: a copy of rules.js and replay.js that follows the spec, and a ba
 2. "Did you ever hold back a ship or a probe to save the shared energy, and did you talk about it?"
 3. "When the clue named one friend's sector, what did the other two do? Did it feel like a team plan or like watching?"
 
+### Build review (23 Dec 2026)
+VERDICT: good with risks. The build matches the spec and is safe to play-test, but the economy is as hard as spec review 1 said (the spec accepted this), so the first real game depends on all three friends ticking tasks.
+
+Tests: 26/26 rule tests, replay tests pass, code 83d901a5 (was 5a8af883: the bots are gone). The three-tab browser flow was not run by the reviewer (read only).
+
+**Findings**
+1. **Measured: the game is hard, real day worse than predicted.** Careful 56% (review 1: 59), busy 13% (15), beginner 5%, real day 38% (47, borderline luck at 200 games). Smallest fix: keep the rebalance as the next step; do not tell the friends the first game is fair; add a "real day" line to `docs/targets.md`.
+2. **Measured: tasks are the fuel, no cushion.** With 0 tasks: careful 4%, real day 3%. Busy with 3 tasks runs out of energy in 88% of games. Reasoned: "Noa 0/3" in the strip while the station dies is guilt, not play. Smallest fix, screen only: show tasks done in a neutral colour, never missed tasks in red. (Built that way: the strip shows "0/3" in a neutral colour.)
+3. **Measured: careful players have nothing to do on 48% of visits** (target 25% at most); beginners 36%, careful with 0 tasks 70%. Smallest fix: when energy is low, offer a real decision on the home screen. (Not in this step: a new feature.)
+4. **Reasoned, checked in the code: the late-order safety nets are in place** (15 s wait, step written by the database trigger, `by` checked 0 to 2, phones only insert and never write `tick` or `created_at`, 100 messages, energy warning, no `Math.random`, `Date` or `localStorage` in the rules). At test speed the wait is about 16 ms, so late orders sometimes rewrite what a phone showed. Smallest fix: tell the testers.
+5. **Reasoned: a spoiler is possible and accepted.** Anyone with the link can play any seat, anyone with the public key can list games. Smallest fix: none now; tell the friends to open only their own seat.
+
+**Also checked:** the balance bots use the new rules (three seats, own racks and lists, third ship each); they do not test the screens, the database or goal changes. `docs/targets.md` still has the numbers measured with bots.
+
+**Numbers** (won %: careful / busy / real day / beginner with 3 tasks; careful with 0 tasks)
+- Before, with bots (baseline on main): 76 / 64 / 42 / 10; 43.
+- Spec review estimate, 3 commanders: 59 / 15 / 47 / 7; 3.
+- Now (new baseline, 200 games per line): 56 / 13 / 38 / 5; 4.
+- Target: 60 to 80 / at least 50 / none yet / at least 20; within 10 points with 0 tasks.
+
+**Ask players**
+1. "How many tasks did you really tick each 8 hours? Did you feel you were letting the others down when you didn't?"
+2. "Did you ever hold back a ship or a probe to save the shared energy? Did you talk about it before or after?"
+3. "When the clue named one friend's sector, what did the other two do? Did it feel like a team plan or like watching?"
 
 ## Coding plan
+Approved by Louis on 23 Dec 2026, with his three answers: the database computes the step of an order, paint shows only in the garage, `tests/balance.mjs` plays three seats. Branch `feature/multiplayer`.
+
+**Slices** (each one tried with three tabs, `?test=fast`)
+1. **One game, many tabs (database).** Test: a phone runs step 48 only 15 real seconds after 8 real hours. Files: `database/setup.sql` (tables `games`, `orders`, clock function, rights), new `game/net.js` (only door to Supabase), `session.js`, `game.html`, `ui/sections.js`, `ui/sheets.js`, `rules.js` (setup holds task counts), `TASKS0` moves to `tasks.js`. Try: two tabs, Louis and Mika; the Kestrel moves in both, same fingerprint. Mika's orders still refused.
+2. **Mika's and Noa's ships are real ships.** Tests: examples 1 and 4. Bots gone, every `if (s.by)` gone, own dock in `answer`, `options`, `rebuild`, `arriveHome`, clues; `applyOrder` accepts by 0, 1, 2. Screen: ships in commander colours, friend's ship card without buttons, questions and wrecks only for the owner, garage lists my ships, no bearing button.
+3. **Open sectors.** Tests: examples 2 and 3. `path()`, `send()`, `safeHome()`, scanner, `probeHits()` stop checking the sector. Screen: any hex can be a goal, range line over the whole map.
+4. **One rack and one list each.** Tests: examples 5 and 6. Racks, lists, paid tasks and boosts per commander; `fire`, `tick`, `boost`, `shield` know who gives the order. Screen: my rack, my list, top strip with names, scores, tasks. `tests/balance.mjs` plays three seats.
+5. **Seats and the living planet.** Test: example 8. `seats` in the setup, first draw of `newGame` picks the sector, weights and clue follow it. Screen: New game ticks who plays, seat buttons only for playing seats.
+6. **Shared lab, third ship, messages with names.** Tests: example 7, and "Third ship" gives ships 6, 7, 8. `S.goalBy`, 100 messages, names in messages. Screen: "set by Mika", energy warning on Send and Probe, "last order" in the strip.
+
+**Orders:** no new type. `bearing` leaves `ACTIONS`. Every order is refused if `by` is not a playing seat, or if it is about another commander's ship. Probe: own rack empty. Task: outside own list. Boost: own list not full. A database row becomes `{...details, id, tick, by, type}`: details can never overwrite who or when.
+
+**Replay:** the expected code in `public/test.js` changes in every slice, on purpose (slice 1: task texts leave S; slice 2: bots gone, their ships pay; and so on). From slice 2 the test player plays the three seats.
+
+**The choice that matters most:** the database writes the `tick` of each order when the row arrives (trigger, spec formula), and `start` is kept in milliseconds. No phone reads a date. Refused: each phone computes the tick from `created_at` (a date with microseconds may be read differently on an iPhone).
+
+**Risks and left out:** the hard-coded seeds of two tests in `tests/rules.test.mjs` are found again by a search (same check, not weaker). At test speed the 15 s wait is about 16 ms, so late orders sometimes rewrite what was seen (test only). A missed realtime message: the full list is loaded again when the connection or the tab comes back. Anyone with the public key can list games (accepted until the login). The step 2c local save is not carried over. Left out: everything in "Out of scope"; comets stay in sector 0; tips stay shared.
+
+## After the build reviews (23 Dec 2026)
+A fresh agent compared the changes with this spec and `CLAUDE.md`: nothing against the rules. Fixed after its report:
+- An order judged before the database's reply arrived (the live channel was faster) never got its verdict: the button stayed on "Sending…" and the card stayed open. `session.js` now keeps the verdict of every order (`fate`). Checked in the browser with the live row first: stuck without the fix, answered with it.
+- A bad game row (`tasks: [-1, 3, 3]`, seats `[0, 0, 1]`) could crash every phone or tilt the planet's sector: `games.sql` now accepts only sorted seat lists and 0 to 10 tasks.
+- "Last order" reads the date cut to milliseconds, which every browser reads.
+- Missing from the build: "Mika 1 found a wreck." and "Mika 1 stopped: asteroid zone ahead. It waits for orders." are now messages, so friends read them (spec: "the others see the message"). The replay code changed for this: 367b618b.
+- "Sending…" is now on the pressed button, as the spec says.
+
+Not changed, and why:
+- The SQL is in `database/games.sql`, not `setup.sql`: `setup.sql` was run in step 1 and cannot run twice.
+- `tests/balance-baseline.json` now holds the three-seat numbers (approved with the plan). The old numbers, with bots, are in git and in `docs/game-rules.md`.
+- `firstRaid()` in `tests/rules.test.mjs` now picks a game that lasts until the raid hits: the station ran out of energy first in the old one. The checks did not change.
+- Raiders are drawn coming from Louis's side on every screen: the same on every phone, and the spec says nothing about it.
+- Found while building: in slice 5 a broken line in `test.js` made the test player crash, and the expected code was set to the code of an empty list. Found and fixed in slice 6; since then every line of `node tests/run.mjs` is read, not only the last one.
+

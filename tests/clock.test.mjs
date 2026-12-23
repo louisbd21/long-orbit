@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../public/rules.js';
-import { REAL, stepAt, nextStepIn, rebuild, reopen } from '../public/game/clock.js';
+import { REAL, stepAt, playedStep, nextStepIn, rebuild, reopen } from '../public/game/clock.js';
 
 const at = text => Date.parse(text); // a time on this computer's clock
 const save = {setup:{seed:1}, start:at('2026-12-23T10:00'), orders:[]};
@@ -28,4 +28,11 @@ test('while you were away lists what the rules wrote since the last visit, and o
   assert.ok(news.lines.some(t => t.startsWith('Kestrel is home')), news.lines.join(' / '));
   assert.ok(!news.lines.includes('Captain, drag a probe onto the map to choose its direction.')); // written at step 0
   assert.equal(news.earlier, false);
+});
+
+// Multiplayer: an order sent just before a step boundary needs time to reach the database.
+// So a phone runs a step 15 real seconds after its boundary, and never rewrites what a player saw.
+test('a phone runs step 48 only 15 real seconds after 8 real hours', () => {
+  assert.equal(playedStep(save.start, at('2026-12-23T18:00:14'), REAL), 47);
+  assert.equal(playedStep(save.start, at('2026-12-23T18:00:15'), REAL), 48);
 });

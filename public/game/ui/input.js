@@ -3,12 +3,12 @@
 import * as R from '../../rules.js';
 import { $ } from '../dom.js';
 import { local, garage, say } from '../local.js';
-import { give } from '../session.js';
+import { give, me } from '../session.js';
 import { shipIcon, PROBE_ICON } from '../icons.js';
 import { T, W } from '../world/kit.js';
 import { V, seatBack } from '../world/camera.js';
 import { beam, drawPlan } from '../world/sync.js';
-import { hexes } from './text.js';
+import { hexes, energyAfter } from './text.js';
 import { openSheet, openGarage, closeGarage, section } from './sections.js';
 import { drawPanels } from './panels.js';
 
@@ -21,20 +21,21 @@ export function arm(k) {
   if (k !== 'probe') local.ship = k;
   if (V.goOver < 0.5 && V.follow !== k) {
     V.follow = null;
-    V.goAz = R.MID[0];
+    V.goAz = R.MID[me()];
     V.fwd = W.fwd;
   }
-  say(k === 'probe' ? 'Pick a direction for the probe.' : `Pick a hex inside the white range line for ${R.S.ships[k].name}.`);
+  say(k === 'probe' ? `Pick a direction for the probe: ${[R.CONFIG.probeCost + ' energy', energyAfter(R.CONFIG.probeCost)].filter(Boolean).join(', ')}.` : `Pick a hex inside the white range line for ${R.S.ships[k].name}.`);
 }
 
 function shoot(angle) {
   if (angle === null) return;
-  if (give('probe', {angle})) {
+  const why = !R.S.rack[me()] ? 'No probe ready yet.' : R.S.energy < R.CONFIG.probeCost ? 'Not enough energy for a probe.' : null;
+  if (why) say(why); // known before sending: no need to ask the database
+  else give('probe', {angle}).then(ok => {
+    if (!ok) return; // not sent, or refused: session.js already said why
     V.shake = 0.6;
     say('Probe away.');
-  } else {
-    say(R.S.rack ? 'Not enough energy for a probe.' : 'No probe ready yet.');
-  }
+  });
   local.armed = null;
   beam(null);
 }
@@ -52,6 +53,12 @@ function cellAt(x, y) {
   const ray = rayAt(x, y);
   if (!ray) return null;
   const tile = ray.intersectObject(W.tiles)[0];
+  const ship = ray.intersectObjects(W.ships.children, true).find(q => q.object.isMesh && q.object.visible);
+  if (ship) { // a ship in flight: the card of its hex shows it
+    let o = ship.object;
+    while (o.userData.ship === undefined && o.parent) o = o.parent;
+    if (o.userData.ship !== undefined) return R.S.cells[R.S.ships[o.userData.ship].pos];
+  }
   const hit = ray.intersectObjects(W.models.children, true).find(q => q.object.isMesh);
   if (hit) {
     let o = hit.object;
@@ -61,14 +68,12 @@ function cellAt(x, y) {
   return tile ? R.S.cells[tile.instanceId] : null;
 }
 
-// The probe direction under a point, kept inside your sector
+// The probe direction under a point
 function angAt(x, y) {
   const ray = rayAt(x, y);
   const p = new T.Vector3();
   if (!ray || !ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), p)) return null;
-  const a = Math.atan2(p.z, p.x);
-  const d = Math.atan2(Math.sin(a - R.MID[0]), Math.cos(a - R.MID[0]));
-  return R.MID[0] + Math.max(-1.02, Math.min(1.02, d));
+  return Math.atan2(p.z, p.x); // any direction: sectors are open
 }
 
 // Turn the head (dx) and move forward or back (dy)
@@ -98,9 +103,9 @@ function dragShip(press, x, y) {
   local.routes = [];
   let text = '';
   let bad = false;
-  if (c && c.by) {
+  if (c && c.id === R.DOCK[s.by]) {
     bad = true;
-    text = R.CREW[c.by].name + '’s sector';
+    text = 'Your dock';
   } else if (c && c.vis === 2) {
     bad = true;
     text = 'Already explored';
@@ -322,7 +327,7 @@ function bindKeys() {
     if (k === 'f') openSheet('shFleet');
     if (k === 'g') openGarage();
     if (k === 't') openSheet('shTech');
-    if (k === 'p' && R.S.rack) arm('probe');
+    if (k === 'p' && R.S.rack[me()]) arm('probe');
     if (k === 'escape') {
       local.sel = null;
       local.armed = null;

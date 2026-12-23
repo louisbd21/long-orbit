@@ -2,11 +2,11 @@
 import * as R from '../../rules.js';
 import { $, put, esc } from '../dom.js';
 import { local, say, tip } from '../local.js';
-import { give } from '../session.js';
+import { give, me } from '../session.js';
 import { W, wp } from '../world/kit.js';
 import { V } from '../world/camera.js';
 import { drawPlan } from '../world/sync.js';
-import { hours, hexes, myShips, shipState } from './text.js';
+import { hours, hexes, myShips, shipState, energyAfter } from './text.js';
 import { openGarage } from './sections.js';
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -16,7 +16,7 @@ function title(c) {
   if (c.vis === 2) return c.name || k.t;
   if (c.vis && R.CONFIG.hazard[c.kind]) return k.t;
   if (c.vis && c.w > 0) return 'Unconfirmed';
-  if (c.vis && !c.by && c.ring >= R.CONFIG.lifeFrom) return 'Unlikely spot';
+  if (c.vis && c.by === R.S.life && c.ring >= R.CONFIG.lifeFrom) return 'Unlikely spot';
   if (c.vis && c.kind !== 'empty') return 'Something is there';
   if (c.vis) return 'Clear lane';
   return 'Unexplored';
@@ -26,7 +26,6 @@ function about(c) {
   const k = R.KINDS[c.kind];
   if (c.vis === 2) return (c.name ? k.t + '. ' : '') + k.d;
   if (c.vis && R.CONFIG.hazard[c.kind]) return k.d;
-  if (c.by) return `Only ${R.CREW[c.by].name} can send ships here.`;
   if (c.w > 0) return c.vis ? 'A sensor has read this hex. Only a ship can confirm it.' : 'Nothing has read this hex yet. Send a probe first to see dangers.';
   if (c.ring < R.CONFIG.lifeFrom) return 'Too close to the station to be the living planet, but good for data and harvest sites.';
   return 'Ruled out for the living planet.';
@@ -56,8 +55,14 @@ function routeButton(s, p, i) {
   let name = s.st === 'dock' ? 'Send ' + s.name : 'Redirect ' + s.name;
   if (local.routes.length > 1) name = i ? 'Take the detour' : 'Fly straight';
   const risk = p.risk > 0.001 ? Math.round(p.risk * 100) + '% crash risk' : 'No known danger';
-  const detail = poor ? 'Not enough energy, needs ' + p.energy : `${p.hits.length ? 'Comet on the way, ' : ''}${risk}, ${Math.round(p.hours)} h${p.energy ? ', ' + p.energy + ' energy' : ''}`;
+  const detail = poor ? 'Not enough energy, needs ' + p.energy : `${p.hits.length ? 'Comet on the way, ' : ''}${risk}, ${Math.round(p.hours)} h${p.energy ? ', ' + p.energy + ' energy, ' + energyAfter(p.energy) : ''}`;
   return `<button data-go="${i}" class="${p.risk > 0.001 ? 'risk' : ''}" ${poor ? 'disabled' : ''}>${name}<small>${detail}</small></button>`;
+}
+
+// The friends' ships on this hex: who, what they do, what they carry. No buttons: only their commander gives them orders
+function friendShips(c) {
+  return R.S.ships.filter(x => x.by !== me() && x.st === 'out' && x.pos === c.id).map(x =>
+    `<p class="friend" style="--c:${R.CREW[x.by].color}"><b>${esc(x.name)}</b>, ${R.CREW[x.by].name}’s ship. ${shipState(x)}, ${x.data} data aboard.</p>`).join('');
 }
 
 // Called every frame: the card follows its hex when the camera moves
@@ -73,9 +78,9 @@ export function drawOrder() {
   const k = R.KINDS[c.kind];
   const fleet = myShips();
   let s = S.ships[local.ship];
-  if (!s || s.by || s.st === 'lost') s = fleet.find(R.free) || fleet.find(x => x.st === 'out') || fleet[0];
+  if (!s || s.by !== me() || s.st === 'lost') s = fleet.find(R.free) || fleet.find(x => x.st === 'out') || fleet[0];
   local.ship = s.id;
-  let info = `<h2>${esc(title(c))}</h2><p>Ring ${c.ring}. ${about(c)}</p>` + cometWarnings(c);
+  let info = `<h2>${esc(title(c))}</h2><p>Ring ${c.ring}. ${about(c)}</p>` + cometWarnings(c) + friendShips(c);
   let acts = '';
   const stats = [];
   if (c.w > 0) stats.push(['Chance of life', R.pct(R.prob(c))]);
@@ -86,7 +91,7 @@ export function drawOrder() {
   }
   local.routes = [];
   let unknown = 0;
-  if (!c.by && c.id !== R.DOCK[0] && c.vis < 2) {
+  if (c.id !== R.DOCK[s.by] && c.vis < 2) { // any sector: they are open
     // The straight route, and the detour if it is safer
     const straight = R.plan(s, c.id, false);
     const detour = R.plan(s, c.id, true);
@@ -148,7 +153,10 @@ function orderGo(i) {
   const p = local.routes[i];
   const s = R.S.ships[local.ship];
   if (!p) return;
-  if (!give('send', {ship: s.id, cell: local.sel, safe: i === 1})) return;
+  give('send', {ship: s.id, cell: local.sel, safe: i === 1}).then(ok => ok && sent(s));
+}
+
+function sent(s) {
   V.shake = 1;
   local.sel = null;
   local.armed = null;

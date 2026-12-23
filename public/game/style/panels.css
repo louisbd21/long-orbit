@@ -614,3 +614,98 @@ summary {
   font-size: 26px;
   line-height: 1.1;
 }
+
+/* Lobby: New game, its link, or who you are. Over everything until a game opens */
+#lobby {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 40px 20px;
+  background: #04191f;
+  z-index: 5;
+  overflow: auto;
+}
+#lobbyBox {
+  max-width: 460px;
+  width: 100%;
+  display: grid;
+  gap: 14px;
+}
+#lobbyBox h2 {
+  font-size: clamp(26px,5vw,38px);
+}
+#lobbyBox .link {
+  display: flex;
+  gap: 8px;
+}
+#lobbyBox .link input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #2c5a60;
+  background: #04242a;
+  color: inherit;
+  font: inherit;
+}
+#lobbyBox a.button {
+  display: block;
+  padding: 14px;
+  border-radius: 8px;
+  background: #d9f4f2;
+  color: #04191f;
+  text-align: center;
+  font-weight: 600;
+  text-decoration: none;
+}
+#lobbyBox .seats {
+  display: grid;
+  gap: 10px;
+}
+#lobbyBox .seats button {
+  min-height: 64px;
+  font-size: 22px;
+  border-left: 10px solid var(--c);
+}
+/* An order is on its way to the database: no second order meanwhile */
+#ship.sending :is(#order, #ask, #wreck, #raid, .sheet, #garage) button {
+  pointer-events: none;
+  opacity: .6;
+}
+
+/* A friend's ship on the order card: their colour, no buttons */
+#order .friend {
+  padding: 6px 10px;
+  border-left: 4px solid var(--c);
+  background: #04242a;
+  border-radius: 4px;
+}
+#lobbyBox .who {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+}
+#lobbyBox .who legend {
+  margin-bottom: 8px;
+}
+#lobbyBox .who input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+#lobbyBox .who label {
+  flex: 1;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  background: #04242a;
+  border-bottom: 4px solid var(--c);
+  cursor: pointer;
+}

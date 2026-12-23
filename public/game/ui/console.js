@@ -3,7 +3,7 @@
 import * as R from '../../rules.js';
 import { $, put, esc } from '../dom.js';
 import { local, garage, message } from '../local.js';
-import { give, nextStep, clockTime } from '../session.js';
+import { give, nextStep, clockTime, me, sinceLastOrder } from '../session.js';
 import { dial, shipIcon, PROBE_ICON } from '../icons.js';
 import { W } from '../world/kit.js';
 import { V, seatBack } from '../world/camera.js';
@@ -42,8 +42,9 @@ export function drawBays() {
     const label = local.armed === s.id ? 'Pick a hex' : shipState(s);
     return `<button class="bay${usable ? '' : ' out'}${s.ask ? ' ask' : ''}" data-bay="${s.id}" id="bay${s.id}" aria-pressed="${pressed === s.id}">${shipIcon(s)}<b>${s.name}</b><span>${label}</span></button>`;
   });
-  const probeLabel = local.armed === 'probe' ? 'Pick a way' : S.rack ? S.rack + ' ready' : 'In ' + hours(S.reload - S.t);
-  const probe = `<button class="bay${S.rack ? '' : ' out'}" data-bay="probe" id="bayP" aria-pressed="${local.armed === 'probe'}">${PROBE_ICON}<b>Probe</b><span>${probeLabel}</span></button>`;
+  const rack = S.rack[me()];
+  const probeLabel = local.armed === 'probe' ? 'Pick a way' : rack ? rack + ' ready' : 'In ' + hours(S.reload[me()] - S.t);
+  const probe = `<button class="bay${rack ? '' : ' out'}" data-bay="probe" id="bayP" aria-pressed="${local.armed === 'probe'}">${PROBE_ICON}<b>Probe</b><span>${probeLabel}</span></button>`;
   put($('bays'), ships.join('') + probe);
 }
 
@@ -67,10 +68,24 @@ export function drawNav() {
 
 export function drawKeys() {
   const S = R.S;
-  const done = S.todo.filter(t => t.done).length;
-  $('kT').textContent = done + '/' + S.todo.length;
-  $('kTodo').classList.toggle('ping', S.boost && local.sheet !== 'shTodo');
-  $('kP').textContent = S.score[0];
+  const list = S.todo[me()];
+  $('kT').textContent = list.filter(t => t.done).length + '/' + list.length;
+  $('kTodo').classList.toggle('ping', S.boost[me()] && local.sheet !== 'shTodo');
+  $('kP').textContent = S.score[me()];
+}
+
+// The strip at the top: every commander who plays, their points and their list today
+export function drawStrip() {
+  const S = R.S;
+  const narrow = W.w < 561;
+  put($('crewStrip'), S.todo.map((list, i) => {
+    if (!list.length) return ''; // a seat that does not play
+    const name = narrow ? R.CREW[i].name[0] : R.CREW[i].name;
+    const done = list.filter(t => t.done).length;
+    const ms = sinceLastOrder(i);
+    const ago = ms === null ? '' : ` <small class="ago">last order ${ms < 3600000 ? Math.max(1, Math.round(ms / 60000)) + ' min' : Math.round(ms / 3600000) + ' h'} ago</small>`;
+    return `<span style="--c:${R.CREW[i].color}"${i === me() ? ' class="me"' : ''}><b>${name}</b> ${S.score[i]} <small>${done}/${list.length}</small>${ago}</span>`;
+  }).join(''));
 }
 
 // Raid alert, red strip, and a ship's question
@@ -118,7 +133,7 @@ function drawAsk(over) {
     } else if (!q && local.back !== null) {
       [V.follow, V.goOver] = local.back;
       if (V.follow === null) {
-        V.goAz = R.MID[0];
+        V.goAz = R.MID[me()];
         V.fwd = W.fwd;
       }
       local.back = null;
@@ -151,7 +166,7 @@ export function drawWhere() {
   const whole = V.goOver > 0.5;
   const followed = V.follow !== null ? S.ships[V.follow] : null;
   W.face = facing;
-  let where = facing ? R.CREW[facing].name + '’s sector' : 'Your sector';
+  let where = facing !== me() ? R.CREW[facing].name + '’s sector' : 'Your sector';
   if (followed) where = 'Aboard ' + followed.name;
   if (whole) where = 'Whole system';
   $('whereT').textContent = where;
@@ -164,7 +179,7 @@ export function drawWhere() {
   const side = d => [0, 1, 2].find(i => i !== facing && Math.sin(R.MID[i] - R.MID[facing]) * d > 0);
   W.L = side(-1);
   W.R = side(1);
-  const name = i => i ? R.CREW[i].name : 'My sector';
+  const name = i => i !== me() ? R.CREW[i].name : 'My sector';
   const dot = i => `<i style="background:${R.CREW[i].color}"></i>`;
   put($('lkL'), `<svg viewBox="0 0 14 14"><path d="M9 1L3 7l6 6"/></svg>${dot(W.L)}${name(W.L)}`);
   put($('lkR'), `${name(W.R)}${dot(W.R)}<svg viewBox="0 0 14 14"><path d="M5 1l6 6-6 6"/></svg>`);

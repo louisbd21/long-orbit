@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../public/rules.js';
-import { replay, fingerprint } from '../public/replay.js';
+import { replay, fingerprint, applyOrder } from '../public/replay.js';
 import { playLive } from '../public/test.js';
 
 const setup = {seed:1};
@@ -22,13 +22,14 @@ test('a second harvester on the same planet is refused and costs nothing', () =>
   assert.equal(replay(setup, orders, 0).ore, 50);
 });
 
-// A game of the random test player, and the step at which its first raid starts
+// A game of the random test player, and the step at which its first raid starts.
+// The game must still run when the raid hits: a station out of energy is never hit
 function firstRaid(){
   for (let seed = 1; seed <= 20; seed++) {
     const g = playLive(seed);
     for (let k = 0; k <= g.end; k += 50) { // a raid is announced for longer than 50 steps, so none is missed
       const S = replay(g.setup, g.orders, k);
-      if (S.raid && !S.over) return {g, start:S.raid.start * 2}; // 2 steps per game hour
+      if (S.raid && !S.over && g.end >= S.raid.start * 2 + 60) return {g, start:S.raid.start * 2}; // 2 steps per game hour
     }
   }
 }
@@ -92,9 +93,37 @@ test('a ship question no longer offers the metal of a wreck', () => {
   assert.equal(replay(setup, [...go, order(2, at, 'answer', {choice:'ore'})], at).ore, 80);
 });
 
-// Ships that stop before a danger and ask their captain (found by searching seeds, see the build notes)
-const outward = {setup:{seed:1}, orders:[order(1, 0, 'send', {cell:54, safe:true})]};       // going out, 4 data aboard
-const pushed = {setup:{seed:20}, orders:[order(1, 0, 'send', {cell:86, safe:false}), order(2, 6, 'answer', {choice:'push'})]}; // coming home, 4 fuel
+// Ships that stop before a danger and ask their captain. Every map changes when the rules change,
+// so these games are found by a search, like wreckTrip(): never typed by hand.
+// trip(seed, cell, safe, answerFirst) plays the Kestrel's trip step by step, as replay() does,
+// and gives the orders and the Kestrel at its first question that is not answered
+function trip(seed, cell, safe, answerFirst){
+  const orders = [order(1, 0, 'send', {cell, safe})];
+  R.newGame({seed});
+  if (!applyOrder(orders[0])) return null;
+  const s = () => R.S.ships[0];
+  for (let k = 0; k < 120 && s().st === 'out' && !R.S.over; k++) {
+    R.step();
+    if (!s().ask) continue;
+    if (!answerFirst || orders.length > 1) return {orders, s:s()};
+    orders.push(order(2, R.S.tick, 'answer', {choice:'push'})); // the first question: push through
+    if (!applyOrder(orders[1])) return null;
+  }
+  return null;
+}
+function findTrip(safe, answerFirst, fits){
+  for (let seed = 1; seed <= 200; seed++) {
+    R.newGame({seed});
+    const goals = R.S.cells.filter(c => c.by === 0 && c.vis < 2 && R.plan(R.S.ships[0], c.id, safe)?.far === false).map(c => c.id);
+    for (const cell of goals) {
+      const t = trip(seed, cell, safe, answerFirst);
+      if (t && fits(t.s)) return {setup:{seed}, orders:t.orders};
+    }
+  }
+  assert.fail('no such trip in 200 seeds');
+}
+const outward = findTrip(true, false, s => !s.home && s.data === 4 && !!R.safeHome(s));      // going out, 4 data aboard
+const pushed = findTrip(false, true, s => s.home && s.fuel === 4 && !R.safeHome(s));          // coming home, 4 fuel, no safe way
 const asking = g => firstStep(k => !!replay(g.setup, g.orders, k).ships[0].ask);
 const ship = (g, k, more = []) => replay(g.setup, [...g.orders, ...more], k).ships[0];
 
@@ -133,4 +162,13 @@ test('an answer that arrives after the ship gave up is refused and changes nothi
   const late = replay(outward.setup, [...outward.orders, order(2, T + 48, 'answer', {choice:'push'})], T + 48);
   const code = fingerprint(late);
   assert.equal(code, fingerprint(replay(outward.setup, outward.orders, T + 48)));
+});
+
+// Multiplayer: the alerts are only on the ship's own commander's screen, the others read the message
+test('everyone reads when a ship finds a wreck or stops before a danger', () => {
+  const {setup, go, at} = wreckTrip();
+  assert.ok(replay(setup, go, at).log.includes('Kestrel found a wreck.'));
+  const T = asking(outward);
+  const S = replay(outward.setup, outward.orders, T);
+  assert.equal(S.log.at(-1), `Kestrel stopped: ${R.KINDS[S.cells[S.ships[0].ask.cell].kind].t.toLowerCase()} ahead. It waits for orders.`);
 });

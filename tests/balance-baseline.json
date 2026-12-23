@@ -2,58 +2,94 @@
   "games": 200,
   "report": {
     "beginner, 3 tasks a day": {
-      "won %": 10,
-      "no energy %": 89,
-      "raided %": 0,
-      "last day": 11.8,
-      "raids": 0.4,
-      "crashes": 0.9,
-      "empty visits %": 18
+      "won %": 5,
+      "no energy %": 53,
+      "raided %": 5,
+      "last day": 16.8,
+      "raids": 3.5,
+      "crashes": 2,
+      "empty visits %": 36
     },
     "beginner, 0 tasks a day": {
-      "won %": 5,
-      "no energy %": 94,
-      "raided %": 2,
-      "last day": 8.2,
-      "raids": 1.7,
+      "won %": 1,
+      "no energy %": 97,
+      "raided %": 3,
+      "last day": 7.9,
+      "raids": 2.2,
       "crashes": 0.5,
-      "empty visits %": 31
+      "empty visits %": 70
     },
     "busy, 3 tasks a day": {
-      "won %": 64,
-      "no energy %": 20,
-      "raided %": 12,
-      "last day": 12.3,
-      "raids": 1.8,
-      "crashes": 0.3,
+      "won %": 13,
+      "no energy %": 88,
+      "raided %": 0,
+      "last day": 6.3,
+      "raids": 0.1,
+      "crashes": 0.2,
       "empty visits %": 0
     },
     "busy, 0 tasks a day": {
-      "won %": 16,
-      "no energy %": 60,
-      "raided %": 24,
-      "last day": 9.7,
-      "raids": 2.2,
+      "won %": 0,
+      "no energy %": 99,
+      "raided %": 1,
+      "last day": 4.7,
+      "raids": 1.3,
       "crashes": 0.1,
-      "empty visits %": 3
+      "empty visits %": 17
     },
     "careful, 3 tasks a day": {
-      "won %": 76,
-      "no energy %": 16,
-      "raided %": 0,
-      "last day": 10.5,
-      "raids": 2.2,
-      "crashes": 0.4,
-      "empty visits %": 30
+      "won %": 56,
+      "no energy %": 39,
+      "raided %": 3,
+      "last day": 9.7,
+      "raids": 3.1,
+      "crashes": 0.6,
+      "empty visits %": 48
     },
     "careful, 0 tasks a day": {
-      "won %": 43,
-      "no energy %": 40,
-      "raided %": 3,
-      "last day": 10.4,
-      "raids": 4.6,
+      "won %": 4,
+      "no energy %": 84,
+      "raided %": 13,
+      "last day": 5.5,
+      "raids": 1.9,
+      "crashes": 0.1,
+      "empty visits %": 70
+    },
+    "twice a day, 3 tasks a day": {
+      "won %": 6,
+      "no energy %": 95,
+      "raided %": 0,
+      "last day": 5.9,
+      "raids": 0,
+      "crashes": 0,
+      "empty visits %": 0
+    },
+    "twice a day, 0 tasks a day": {
+      "won %": 0,
+      "no energy %": 100,
+      "raided %": 0,
+      "last day": 4.2,
+      "raids": 1,
+      "crashes": 0,
+      "empty visits %": 15
+    },
+    "real day, 3 tasks a day": {
+      "won %": 38,
+      "no energy %": 59,
+      "raided %": 0,
+      "last day": 9.1,
+      "raids": 0.9,
       "crashes": 0.3,
-      "empty visits %": 43
+      "empty visits %": 10
+    },
+    "real day, 0 tasks a day": {
+      "won %": 3,
+      "no energy %": 96,
+      "raided %": 1,
+      "last day": 4.8,
+      "raids": 1.4,
+      "crashes": 0.1,
+      "empty visits %": 30
     }
   }
 }

@@ -53,7 +53,8 @@ export function drawTech() {
   if (k) {
     $('techBi').style.width = (S.prog[k] || 0) / R.TECH[k].cost * 100 + '%';
     const then = queue.length > 1 ? ' Then ' + queue.slice(1).map(i => R.TECH[i].name).join(', then ') + '.' : '';
-    $('techP').textContent = `${S.prog[k] || 0} of ${R.TECH[k].cost} data.${then} Ships bring data when they come home.`;
+    const who = S.goalBy !== null ? ` (set by ${R.CREW[S.goalBy].name})` : '';
+    $('techP').textContent = `Goal: ${R.TECH[S.goal].name}${who}. ${S.prog[k] || 0} of ${R.TECH[k].cost} data.${then} Ships bring data when they come home.`;
   } else {
     $('techP').textContent = `Pick any technology. The data your ships bring home goes to it${S.data ? `, starting with the ${S.data} in store` : ''}.`;
   }

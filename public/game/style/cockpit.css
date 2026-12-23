@@ -262,3 +262,34 @@ button.risk:hover {
 #look button:hover {
   background: #0b3238;
 }
+
+/* The commanders who play, under the time plate: name, points, list today */
+#crewStrip {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 14px;
+  pointer-events: none;
+}
+#crewStrip span {
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: #04242acc;
+  border-bottom: 3px solid var(--c);
+}
+#crewStrip span.me b {
+  color: var(--c);
+}
+#crewStrip small {
+  opacity: .75;
+}
+/* "last order 3 h ago" only where it fits */
+@media (max-width:899px) {
+  #crewStrip .ago {
+    display: none;
+  }
+}

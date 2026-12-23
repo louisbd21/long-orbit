@@ -7,7 +7,7 @@
 - [x] Step 2: fixed time steps and replay, written and tested in Node and Chrome. To confirm: `/test.html` gives the same code on every friend's phone and computer (iPhone and Firefox matter most).
 - [x] Step 2b (23 Dec 2026): `public/game.html`, the solo page split into small files that use `rules.js` and `replay.js`. Plays like the solo page, Mika and Noa still bots. Checked in headless Chrome, computer and phone size: a full game rebuilt from its orders with `replay()` gives the same fingerprint. To confirm: Louis plays it on his computer and phone.
 - [x] Step 2c (23 Dec 2026): real time, built on `feature/real-time` (`docs/features/real-time.md`). The game runs on the real clock from its start time, 1 game day = 8 real hours, saved in this browser as seed + start time + orders, rebuilt with `replay()` when the page opens. No pause, no fast. `game.html?test=fast`: 1 game day = 30 real seconds, in its own save. Next feature to plan: wrecks lost at the dock (build review finding 1, busy wins 64 to 48). To confirm: Louis plays it on his computer and phone.
-- [ ] Step 3: choose a commander, send ships and probes, see the others' ships. Spec approved 23 Dec 2026: `docs/features/multiplayer.md`. Next: `/build-feature multiplayer`.
+- [x] Step 3 (23 Dec 2026): three commanders on three devices, built on `feature/multiplayer` (`docs/features/multiplayer.md`), not merged yet. One game in the database (`database/games.sql`), a link per game, tap your name once. Mika's and Noa's ships are real ships, sectors are open, one rack and one list each, the seed picks the planet's sector among the seats that play. Checked in headless Chrome with a fake database (three tabs, same fingerprint). To do by Louis: run `database/games.sql` in Supabase, then play a test game with three tabs (`game.html?test=fast`), then on three devices.
 - [ ] Step 4: login, task text in the database, the database checks who may give an order for which commander. (Garage, tech, raids and lists for three commanders are in step 3.)
 - [ ] Step 5: play a first game over a few days.
 
@@ -26,10 +26,13 @@
 12. (23 Dec) After playing it online, the game feels slow to watch, but it stays at 1 game day = 8 real hours for now. What each action takes in real time, and the ways to speed it up: `docs/time-table.md`.
 13. (23 Dec) The `game-manager` agent runs on Sonnet (`model: sonnet` in `.claude/agents/game-manager.md`) to use fewer tokens. Its last three reviews on Opus cost 0.4 M to 3.9 M tokens re-read each. Check its next spec review against the earlier ones: if its judgement drops, go back to Opus.
 
-## How the screen is built (steps 2b and 2c)
-- `game/session.js` is the only door to S. `give('send', {ship, cell, safe})` writes an order `{id, tick, by:0, ...}`, applies it with `applyOrder()` and keeps it. In step 3 this file sends the order to the database instead.
+## How the screen is built (steps 2b, 2c and 3)
+- `game/session.js` is the only door to S. `give('send', {ship, cell, safe})` sends the order to the database (`game/net.js`, the only file that talks to Supabase) and waits. The database gives it its id and its step (`tick`, written by a trigger from the database clock). The order counts only then: `give()` resolves to true or false once the rules have judged it, null if it was not sent.
+- Step 3: `game/lobby.js` shows "New game" (tick who plays, then a link `game.html?g=k7x2p`) or "Who are you?" the first time a phone opens a link. The phone remembers its seat per game (`longorbit.seat.<code>`) and its last visit (`longorbit.seen.<code>`). Nothing else is saved on the phone: the game is in the database.
+- Step 3: a new order from anyone arrives by the live channel. If its step is already played, the whole game is rebuilt with `replay()`. Otherwise `catchUp()` applies it when it gets there. The full list is loaded again when the connection or the tab comes back.
+- Step 3: the phone asks the database its clock (`clock_ms()`) and corrects its own. It runs each step 15 real seconds after its boundary (`lag()` in `clock.js`, less at test speed, in proportion), so an order sent just before has time to arrive.
 - `game/local.js` holds what belongs to one screen: selection, open sheet, garage preview, messages, "While you were away". The rules do not say "New part": `look()` before a change and `react()` after it do that on the screen.
-- Time (step 2c): `game/clock.js` gives the current step from the start time: `floor((now - start) / 10 min)`. On open, `session.js` rebuilds the game with `replay()` up to that step, then `catchUp()` calls `step()` each time the clock passes one. `give()` catches up first, so an order always takes the current step. The save `{setup, start, orders}` is written at each order (localStorage key `longorbit.game`, or `longorbit.game.test` at test speed). The last visit time stays on this device (`.seen`), and `S.said` counts messages so the screen knows which ones are new.
+- Time (step 2c): `game/clock.js` gives the current step from the start time: `floor((now - start) / 10 min)`. On open, `session.js` rebuilds the game with `replay()` up to that step, then `catchUp()` calls `step()` each time the clock passes one. `S.said` counts messages so the screen knows which ones are new. (Until step 3 the save was in localStorage, `longorbit.game`.)
 - Drawing: `local.acc` is how far the clock is between this step and the next, in game hours. Ships, probes and raiders are drawn at `shownT() = S.t + acc`, kept within their current leg, so they glide. A ship can wait on a hex for up to half a step (Sprint drive legs are 0.9 h).
 - An order happens at the current step (`S.tick`), while the screen shows up to 0.5 h later. A ship sent from the dock can start up to a third of a hex ahead.
 
@@ -46,15 +49,9 @@ Two things in the solo rules gave different games on different browsers:
 - probe directions and the dock were compared without rounding `sin` and `cos`
 Both are fixed. With those fixes also applied to the solo code, 200 of 200 test games were identical, so nothing else changed. A given seed gives another map than in the solo page.
 
-## To do in step 3
-- Mika and Noa become real players. Today `rules.js` still has them as bots (`S.mates`, `mateTurn`), and `replay.js` accepts only `by: 0`.
-- Many rules assume sector 0: planet weights, probes, clues, points, tasks. Each needs to know which commander acts.
-- Living planet in any sector (decision 3). Ship delay (decision 4): done in step 2c (`askWait`, `safeHome()`).
-- Tuning sliders cannot exist in a shared game: they would change the rules for one player only. (Removed in step 2b.)
-- The save and the clock move to the database: `session.js` reads and writes there, `now` becomes the database clock.
-- `startGame()` puts the task texts in the setup. Before the setup goes to the database, send only the number of tasks (decision 7).
+## Still to do after step 3
 - An order to add or remove a task (decision 8). Removing a task must check the boost again: the solo page forgot it.
-- New table for games and orders. Check on the database side who may give an order for which commander.
+- Check on the database side who may give an order for which commander (step 4, with the login).
 
 ## Backlog (features to plan later, not in step 3)
 - Wrecks lost at the dock (real-time build review finding 1, busy wins 64 to 48).

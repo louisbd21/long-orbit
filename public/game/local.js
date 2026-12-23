@@ -24,6 +24,7 @@ export const local = {
   asking: null,  // the ship whose question is on screen
   back: null,    // where the camera was before it flew to that ship
   note: null,    // this screen's own last message
+  sending: false, // an order is on its way to the database
   tipped: false, // the "ship on its way" tip was shown
   away: null     // "While you were away": {lines, earlier}, or null when closed
 };

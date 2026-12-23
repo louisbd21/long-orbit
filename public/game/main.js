@@ -3,9 +3,11 @@
    ================================================================== */
 import * as R from '../rules.js';
 import { $ } from './dom.js';
-import { garage } from './local.js';
+import { garage, local } from './local.js';
 import { openGame, catchUp, leave, comeBack } from './session.js';
+import { lobby } from './lobby.js';
 import { loadTasks } from './tasks.js';
+import { myShips } from './ui/text.js';
 import { W, calm } from './world/kit.js';
 import { buildWorld } from './world/scene.js';
 import { syncWorld, syncShips } from './world/sync.js';
@@ -68,16 +70,25 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
   last = now;
   catchUp();
+  $('ship').classList.toggle('sending', local.sending);
   render(now, dt);
   requestAnimationFrame(frame);
 }
 
-function start() {
+async function start() {
   if (!window.THREE) {
     $('say').textContent = 'The 3D library did not load. Check your connection and reload.';
     return;
   }
-  openGame(loadTasks());
+  const {row, seat} = await lobby(); // no game yet: New game, or who are you
+  loadTasks();
+  try {
+    await openGame(row, seat);
+  } catch (e) {
+    $('say').textContent = 'No connection to the game. Check your connection and reload.';
+    return;
+  }
+  local.ship = garage.ship = myShips()[0].id; // this phone's first ship
   buildWorld($('view'));
   bindConsole();
   bindOrder();

@@ -1,9 +1,10 @@
 /* The text of your real-life tasks. It stays on this device (localStorage).
    Kept simple for now: you can rename a task at any time, but the number of
    tasks is fixed when a game starts. Adding or removing needs a new order. */
-import * as R from '../rules.js';
-
 const KEY = 'longorbit.tasks';
+
+// Sample tasks, until the player writes their own
+export const TASKS0 = ['30 minutes of Godot', 'Answer two late emails', 'Walk for 20 minutes'];
 
 let texts = null;
 
@@ -12,15 +13,15 @@ export function loadTasks() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (Array.isArray(saved) && saved.length) texts = saved.map(String);
-    else texts = [...R.TASKS0];
+    else texts = [...TASKS0];
   } catch (e) {
-    texts = [...R.TASKS0];
+    texts = [...TASKS0];
   }
   return texts;
 }
 
 // The text to show for task i of the current game
-export const taskText = i => texts[i] ?? R.S.todo[i].txt;
+export const taskText = i => texts[i] ?? 'Task ' + (i + 1);
 
 export function renameTask(i, text) {
   texts[i] = text;

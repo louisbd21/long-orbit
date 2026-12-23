@@ -31,7 +31,8 @@ export const CONFIG = {
   // harvesters, raiders
   harvCost: 30, harvYield: {gas:20, rock:18, belt:12}, harvNoise: 3,
   raidWarn: 30, raidDamage: 34, raidGrowth: 10, shieldCost: 25, shieldBlock: 0.8, repairCost: 20, repairHull: 15,
-  // crew and to-do list
+  // crew and to-do list. Bearings and mateTaskChance are unused since the bots left (step 3):
+  // bearings come back as their own feature
   bearingCost: 12, bearingHours: 10, bearingWait: 72, bearingSure: 0.8,
   taskEnergy: 5, taskMax: 3, mateTaskChance: 0.7,
   points: {hex:1, planet:3, harvest:2, shield:2, task:1, list:3, life:15}
@@ -47,7 +48,7 @@ export const TECH = { // col and row: place in the tree. needs: what must come b
   sens2:{name:'Wide sensors', icon:'bay', col:2, row:4, cost:26, needs:['sens1'], t:'Wide probes, data vault', part:1},
   tank3:{name:'Deep-space tanks', icon:'tank', col:3, row:1, cost:46, needs:['tank2', 'frames'], t:'Ships can reach 14 hexes', part:1},
   hull2:{name:'Shield ring', icon:'hull', col:3, row:2, cost:30, needs:['frames'], t:'Crash risk cut to a quarter', part:1},
-  ship3:{name:'Third ship', icon:'ship', col:3, row:3, cost:34, needs:['eng2'], t:'The Swift joins your hangar'}
+  ship3:{name:'Third ship', icon:'ship', col:3, row:3, cost:34, needs:['eng2'], t:'Each commander gets a third ship'}
 };
 export const MODS = { // w: load, ore: price, tech: research needed
   tank:{name:'Tanks', list:[
@@ -71,10 +72,9 @@ export const MODS = { // w: load, ore: price, tech: research needed
 };
 export const PAINT = [['Butter', '#ffd35c'], ['Coral', '#ff6f59'], ['Ice', '#8fdcf5'], ['Pearl', '#f3f6f6'], ['Plum', '#8a5a9e'], ['Petrol', '#1f7f86']];
 
-/* ---------- PLAYER: the commanders. Mika and Noa are still bots until step 3 ---------- */
-export const CREW = [{name:'You', color:'#ffd35c'}, {name:'Mika', color:'#ff9fb8'}, {name:'Noa', color:'#8fdcf5'}];
+/* ---------- PLAYER: the three commanders, each on their own device ---------- */
+export const CREW = [{name:'Louis', color:'#ffd35c'}, {name:'Mika', color:'#ff9fb8'}, {name:'Noa', color:'#8fdcf5'}];
 const SHIPS = ['Kestrel', 'Heron', 'Swift'];
-export const TASKS0 = ['30 minutes of Godot', 'Answer two late emails', 'Walk for 20 minutes'];
 
 /* ---------- MECHANICS ---------- */
 export const DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
@@ -118,13 +118,13 @@ export const day = () => Math.floor(S.t / 24) + 1;
 export const has = k => !!S.tech[k];
 export const maxLoad = () => CONFIG.load + (has('frames') ? CONFIG.loadPlus : 0);
 export const load = mods => Object.keys(MODS).reduce((a, k) => a + MODS[k].list[mods[k]].w, 0);
-export function spec(s, mods = s.mods){ // a ship's qualities come from its modules
-  if (s.by) return {range:Math.min(13, 4 + Math.floor(day() / 2)), hours:1.5, noise:2, armor:0.3};
+export function spec(s, mods = s.mods){ // a ship's qualities come from its modules, for every commander
   return Object.assign({}, ...Object.keys(MODS).map(k => MODS[k].list[mods[k]]));
 }
-// S.log keeps the 30 newest messages. S.said counts every message ever written, so a screen
-// can tell how many are new since a moment it remembers ("While you were away")
-const say = t => { S.log.push(t); S.said++; if (S.log.length > 30) S.log.shift(); };
+// S.log keeps the 100 newest messages: about 4 game days, so "While you were away" still has its
+// start after 24 real hours. S.said counts every message ever written, so a screen can tell how many
+// are new since a moment it remembers
+const say = t => { S.log.push(t); S.said++; if (S.log.length > 100) S.log.shift(); };
 const point = (by, k) => { S.score[by] += CONFIG.points[k]; };
 const tip = (n, txt) => { if (S.tip < n) { S.tip = n; say(txt); } };
 const clue = (by, txt) => S.clues.push({by, txt, d:day()});
@@ -155,11 +155,15 @@ const newShip = (by, i) => ({id:S.ships.length, by, name:by ? CREW[by].name + ' 
 
 // ONLINE: the seed and the tasks are given from outside. Nothing is read from this browser.
 // speed, begun, sel, reveal and fresh are gone from S: they belong to one player's screen.
-export function newGame({seed, tasks = TASKS0}){
-  S = {rng:seed | 0, tick:0, t:0, over:null, energy:CONFIG.startEnergy, ore:CONFIG.startOre, data:0, hull:CONFIG.hull, score:[0, 0, 0], noise:0, raid:null, raids:0,
-    cells:[], ships:[], comets:[], nextComet:CONFIG.comet.first, probes:[], rack:CONFIG.rack, reload:0, tech:{}, clues:[], log:[], ver:0, wsum:1, goal:null, prog:{}, tip:0, boom:0, paid:0, boost:false, boosted:false, said:0,
-    todo:tasks.map(txt => ({txt, done:false})),
-    mates:[1, 2].map(i => ({i, next:2 + i * 4, done:0, taskAt:[], bear:0, due:null}))};
+// seats: the commanders who play, chosen in "New game". tasks: how many tasks each commander has.
+// Never their text: it stays on each phone (decision 7)
+export function newGame({seed, seats = [0, 1, 2], tasks = [3, 3, 3]}){
+  S = {rng:seed | 0, seats:[...seats], life:0, tick:0, t:0, over:null, energy:CONFIG.startEnergy, ore:CONFIG.startOre, data:0, hull:CONFIG.hull, score:[0, 0, 0], noise:0, raid:null, raids:0,
+    cells:[], ships:[], comets:[], nextComet:CONFIG.comet.first, probes:[], tech:{}, clues:[], log:[], ver:0, wsum:1, goal:null, goalBy:null, prog:{}, tip:0, boom:0, said:0,
+    // one of each per commander: 0 Louis, 1 Mika, 2 Noa
+    rack:[0, 1, 2].map(() => CONFIG.rack), reload:[0, 0, 0],
+    todo:[0, 1, 2].map(by => Array.from({length:tasks[by]}, () => ({done:false}))), paid:[0, 0, 0], boost:[false, false, false], boosted:[false, false, false]};
+  S.life = seats[Math.floor(rnd() * seats.length)]; // the FIRST draw: the sector of the living planet, among the seats that play
   for (let n = 2; n <= CONFIG.radius; n++) { // rings, 2 sides out of 6 per commander
     let q = DIRS[4][0] * n, r = DIRS[4][1] * n, i = 0;
     for (let s = 0; s < 6; s++) for (let k = 0; k < n; k++) {
@@ -174,7 +178,7 @@ export function newGame({seed, tasks = TASKS0}){
     const free = f => shuffle(mine.filter(c => c.kind === 'empty' && c.id !== DOCK[b] && f(c)));
     const planets = () => S.cells.filter(c => isPlanet(c.kind));
     const roomy = c => c.ring >= CONFIG.planetRing && planets().every(p => dist(p, c) >= CONFIG.planetGap);
-    if (b === 0) free(c => c.ring >= CONFIG.lifeFrom)[0].kind = 'life'; // still your sector, changes in step 3
+    if (b === S.life) free(c => c.ring >= CONFIG.lifeFrom)[0].kind = 'life';
     const g0 = free(c => c.ring === CONFIG.planetRing && roomy(c))[0];
     const a0 = free(c => c.ring === 3 && dist(c, S.cells[DOCK[b]]) > 1 && dist(c, g0) > 1)[0];
     g0.kind = 'gas'; a0.kind = 'belt'; g0.vis = a0.vis = 2; // two sites known from the start
@@ -198,17 +202,11 @@ export function newGame({seed, tasks = TASKS0}){
   S.cells.forEach(c => {
     if (c.kind === 'gas' || c.kind === 'rock') c.name = names.pop() || 'Unnamed';
     if (c.ring === 2) c.vis = 2; else if (c.ring === 3 && !c.vis) c.vis = 1;
-    if (c.by === 0 && c.ring >= CONFIG.lifeFrom) c.w = 1;
+    if (c.by === S.life && c.ring >= CONFIG.lifeFrom) c.w = 1; // only the far rings of that sector have a chance
   });
-  weigh(); S.mates.forEach(planMate);
-  clue(null, 'The telescope found signs of life far out in your sector, somewhere in rings 9 to 13.');
+  weigh();
+  clue(null, `The telescope found signs of life far out in ${CREW[S.life].name}’s sector, somewhere in rings 9 to 13.`);
   say('Captain, drag a probe onto the map to choose its direction.');
-}
-function planMate(m){
-  m.done = 0; m.taskAt = [];
-  const d0 = Math.floor(S.t / 24) * 24;
-  for (let i = 0; i < 3; i++) if (rnd() < CONFIG.mateTaskChance) m.taskAt.push(d0 + 3 + rnd() * 20);
-  m.taskAt.sort((a, b) => a - b);
 }
 
 /* --- probabilities: each hex has a weight, its chance is weight / total --- */
@@ -231,15 +229,15 @@ export function probeHits(ang){
   const p = probeSpec(), out = [], cx = Math.cos(ang), cz = Math.sin(ang), s3 = Math.sqrt(3);
   S.cells.forEach(c => {
     const [x, z] = pos(c), al = steady((x * cx + z * cz) / s3 - 2), pe = steady(Math.abs(x * cz - z * cx) / s3); // ONLINE: steady
-    if (c.by === 0 && al > 0 && al <= p.reach && pe <= p.wide * 0.86) out.push([c.id, al * CONFIG.probeHours]);
+    if (al > 0 && al <= p.reach && pe <= p.wide * 0.86) out.push([c.id, al * CONFIG.probeHours]);
   });
   return out.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
-export function fire(ang){
-  if (S.over || S.rack < 1 || S.energy < CONFIG.probeCost) return false;
-  if (S.rack === CONFIG.rack) S.reload = S.t + CONFIG.reload;
-  S.rack--; S.energy -= CONFIG.probeCost; addNoise(CONFIG.probeNoise);
-  S.probes.push({ang, start:S.t, end:S.t + probeSpec().reach * CONFIG.probeHours, hits:probeHits(ang), warm:0});
+export function fire(by, ang){ // from the rack of the commander who fires it. Energy and noise are shared
+  if (S.over || S.rack[by] < 1 || S.energy < CONFIG.probeCost) return false;
+  if (S.rack[by] === CONFIG.rack) S.reload[by] = S.t + CONFIG.reload;
+  S.rack[by]--; S.energy -= CONFIG.probeCost; addNoise(CONFIG.probeNoise);
+  S.probes.push({by, ang, start:S.t, end:S.t + probeSpec().reach * CONFIG.probeHours, hits:probeHits(ang), warm:0});
   return true;
 }
 function flyProbes(){
@@ -253,7 +251,7 @@ function flyProbes(){
     tip(1, 'Probe finished. Percentages show the chance of life. Now tap a hex inside the white range line to send a ship.');
     return false;
   });
-  if (S.rack < CONFIG.rack && S.t >= S.reload) { S.rack++; S.reload = S.t + CONFIG.reload; }
+  S.rack.forEach((n, by) => { if (n < CONFIG.rack && S.t >= S.reload[by]) { S.rack[by]++; S.reload[by] = S.t + CONFIG.reload; } }); // each rack on its own clock
 }
 
 /* --- comets (switched off): one hex every 2 h, the ice cloud also covers the 6 neighbours --- */
@@ -280,8 +278,9 @@ function flyComets(){
   S.comets = S.comets.filter(k => S.t < k.t0 + (k.path.length + 1) * k.h);
 }
 
-/* --- routes: shortest path (Dijkstra). "safe" avoids the known dangers --- */
-export function path(from, to, by, safe, tm){ // tm: start time and hours per hex, to avoid comets too
+/* --- routes: shortest path (Dijkstra). "safe" avoids the known dangers ---
+   Sectors are open: a route may use any hex of the map. A sector only says whose dock is nearest */
+export function path(from, to, safe, tm){ // tm: start time and hours per hex, to avoid comets too
   if (from === to) return [];
   const n = S.cells.length, D = new Float64Array(n).fill(1e9), P = new Int32Array(n).fill(-1), N = new Int32Array(n), open = [from];
   const [ax, az] = pos(S.cells[from]), [bx, bz] = pos(S.cells[to]);
@@ -294,7 +293,6 @@ export function path(from, to, by, safe, tm){ // tm: start time and hours per he
     if (u === to) break;
     for (const v of NEAR[u]) {
       const c = S.cells[v];
-      if (c.by !== by) continue;
       const [x, z] = pos(c), off = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / L;
       const w = 1 + off * 0.01 + (safe && c.vis && CONFIG.hazard[c.kind] && v !== to ? 9 : 0)
         + (safe && tm && S.comets.length && meets(v, tm.at + (N[u] + 1) * tm.h, tm.at + (N[u] + 2) * tm.h) ? 9 : 0);
@@ -310,22 +308,22 @@ export const danger = c => c.vis && CONFIG.hazard[c.kind] ? CONFIG.hazard[c.kind
 const crash = (ids, arm) => 1 - ids.reduce((a, i) => a * (1 - danger(S.cells[i]) * arm), 1);
 export const moving = s => s.st === 'out' && !s.ask && s.route.length > 0;
 export const free = s => s.st === 'dock' && S.t >= s.ready;
-function homeWay(from, by, fuel, tm){ const a = path(from, DOCK[by], by, true, tm) || []; return a.length <= fuel ? a : path(from, DOCK[by], by, false) || []; }
+function homeWay(from, by, fuel, tm){ const a = path(from, DOCK[by], true, tm) || []; return a.length <= fuel ? a : path(from, DOCK[by], false) || []; }
 export function plan(s, to, safe){ // what an order costs, there and back
   const from = s.st === 'dock' ? DOCK[s.by] : moving(s) ? s.route[0] : s.pos, sp = spec(s);
   const fuel = s.st === 'dock' ? 2 * sp.range : s.fuel - (moving(s) ? 1 : 0), tm = {at:moving(s) ? s.leg + s.dur : S.t, h:sp.hours};
-  const out = path(from, to, s.by, safe, tm);
+  const out = path(from, to, safe, tm);
   if (!out) return null;
   const back = homeWay(to, s.by, fuel - out.length, {at:tm.at + out.length * tm.h, h:tm.h});
-  const hits = s.by ? [] : out.concat(back).map((id, i) => [id, meets(id, tm.at + (i + 1) * tm.h, tm.at + (i + 2) * tm.h)]).filter(x => x[1]);
+  const hits = out.concat(back).map((id, i) => [id, meets(id, tm.at + (i + 1) * tm.h, tm.at + (i + 2) * tm.h)]).filter(x => x[1]);
   const len = out.length + back.length, energy = s.st === 'dock' ? CONFIG.launchCost + out.length : 0;
   return {out, back, len, fuel, energy, hours:len * sp.hours, risk:1 - (1 - crash(out.concat(back), sp.armor)) * (1 - CONFIG.comet.crash * sp.armor) ** hits.length, hits, unknown:out.filter(i => !S.cells[i].vis).length, far:len > fuel};
 }
 export function send(s, to, safe){
   const p = plan(s, to, safe);
-  if (S.over || !p || p.far || s.st === 'lost' || S.energy < p.energy || (s.st === 'dock' && !free(s)) || S.cells[to].by !== s.by) return false;
+  if (S.over || !p || p.far || s.st === 'lost' || S.energy < p.energy || (s.st === 'dock' && !free(s))) return false;
   const go = moving(s);
-  S.energy -= s.by ? 0 : p.energy;
+  S.energy -= p.energy;
   if (s.st === 'dock') { Object.assign(s, {st:'out', pos:DOCK[s.by], fuel:2 * spec(s).range, data:0, leg:S.t, ok:{}}); addNoise(spec(s).noise); }
   s.route = (go ? [s.route[0]] : []).concat(p.out); s.target = to; s.home = false; s.ask = null;
   p.out.concat(p.back).forEach(i => { if (danger(S.cells[i])) s.ok[i] = 1; });
@@ -347,16 +345,13 @@ function depart(s){ // before each hex: an unexpected danger? the ship stops and
   }
   const n = S.cells[s.route[0]];
   s.dur = spec(s).hours;
-  if (danger(n) && !s.ok[n.id]) {
-    if (s.by) {
-      const w = path(s.pos, s.home ? DOCK[s.by] : s.target, s.by, true);
-      if (w && w.length + (s.home ? 0 : dist(S.cells[s.target], S.cells[DOCK[s.by]])) <= s.fuel) s.route = w;
-      s.ok[s.route[0]] = 1;
-    } else s.ask = {type:'danger', cell:n.id, at:S.t}; // ONLINE: at = when it asked, so every device times out together
+  if (danger(n) && !s.ok[n.id]) { // ONLINE: at = when it asked, so every device times out together
+    s.ask = {type:'danger', cell:n.id, at:S.t};
+    say(`${s.name} stopped: ${KINDS[n.kind].t.toLowerCase()} ahead. It waits for orders.`); // the friends read it, its commander also gets the alert
   }
-  if (s.by || s.ask) return;
+  if (s.ask) return;
   const x = meets(n.id, s.leg + s.dur, s.leg + 2 * s.dur);
-  if (x && !s.ok['c' + x.k.id + '_' + n.id]) s.ask = {type:'comet', cell:n.id, comet:x.k.id, clear:x.clear, at:S.t};
+  if (x && !s.ok['c' + x.k.id + '_' + n.id]) { s.ask = {type:'comet', cell:n.id, comet:x.k.id, clear:x.clear, at:S.t}; say(`${s.name} stopped: an ice comet is crossing its path. It waits for orders.`); }
 }
 export function options(s){ // the possible answers to a ship's question
   if (!s.ask) return [];
@@ -364,7 +359,7 @@ export function options(s){ // the possible answers to a ship's question
   const late = ice ? Math.max(0.5, s.ask.clear - S.t - sp.hours) : 0;
   if (ice && !meets(s.pos, S.t, S.t + late)) o.push(['wait', `Wait ${Math.ceil(late)} h for it to pass`]);
   o.push(['push', ice ? `Fly through the ice, ${Math.round(CONFIG.comet.crash * sp.armor * 100)}% crash risk, +${CONFIG.comet.ice} energy` : `Push through, ${Math.round(danger(n) * sp.armor * 100)}% crash risk`]);
-  const to = s.home ? DOCK[0] : s.target, w = path(s.pos, to, 0, true, tm), back = s.home ? 0 : homeWay(to, 0, 99).length;
+  const to = s.home ? DOCK[s.by] : s.target, w = path(s.pos, to, true, tm), back = s.home ? 0 : homeWay(to, s.by, 99).length;
   if (w && w.length && !danger(S.cells[w[0]]) && !meets(w[0], S.t + sp.hours, S.t + 2 * sp.hours) && w.length + back <= s.fuel)
     o.push(['around', `Go around, ${w.length > s.route.length ? '+' + +((w.length - s.route.length) * sp.hours).toFixed(1) + ' h' : 'no delay'}`]);
   if (!s.home) o.push(['home', `Come home with ${s.data} data`]);
@@ -376,8 +371,8 @@ export function answer(s, k){
   s.ask = null; s.leg = S.t;
   if (k === 'push') s.ok[a.type === 'comet' ? 'c' + a.comet + '_' + a.cell : a.cell] = 1;
   if (k === 'wait') s.leg = Math.max(S.t, a.clear - tm.h + 0.01);
-  if (k === 'around') s.route = path(s.pos, s.home ? DOCK[0] : s.target, 0, true, tm);
-  if (k === 'home') { s.home = true; s.route = homeWay(s.pos, 0, s.fuel, tm); }
+  if (k === 'around') s.route = path(s.pos, s.home ? DOCK[s.by] : s.target, true, tm);
+  if (k === 'home') { s.home = true; s.route = homeWay(s.pos, s.by, s.fuel, tm); }
   depart(s);
   return true;
 }
@@ -392,7 +387,7 @@ export function salvage(s, cell, k){
       const n = pick(rings);
       S.cells.forEach(c => { if (c.ring === n) c.w = 0; }); weigh();
       const t = `Ring ${n} has no living planet, says an old flight log.`;
-      clue(0, t); say(t);
+      clue(s.by, t); say(t);
     } else say('The flight log had nothing new.');
   }
   return true;
@@ -403,7 +398,7 @@ export function safeHome(s){
   const to = DOCK[s.by], from = new Int32Array(S.cells.length).fill(-1), todo = [s.pos];
   from[s.pos] = s.pos;
   for (let k = 0; k < todo.length && from[to] < 0; k++) for (const v of NEAR[todo[k]]) { // breadth first: fewest hexes
-    if (from[v] < 0 && S.cells[v].by === s.by && !danger(S.cells[v])) { from[v] = todo[k]; todo.push(v); }
+    if (from[v] < 0 && !danger(S.cells[v])) { from[v] = todo[k]; todo.push(v); }
   }
   if (from[to] < 0) return null;
   const r = [];
@@ -422,7 +417,6 @@ function giveUp(s){
 }
 function lose(s, how, kept){ // the ship is destroyed, the vault may save its data
   s.st = 'lost'; s.route = []; s.ask = null; s.wrecks = []; // its open wrecks are lost too
-  if (s.by) { s.ready = S.t + 30; return; }
   S.data += kept; if (kept) pour();
   say(`${s.name} ${how}. ${kept ? 'The vault saved ' + kept + ' data.' : s.data ? s.data + ' data lost with it.' : 'You can rebuild it with ore.'}`);
   S.boom++;
@@ -431,13 +425,13 @@ function enter(s, c){ // the ship arrives in a hex
   s.pos = c.id; s.fuel--;
   const h = CONFIG.hazard[c.kind], sp = spec(s), kept = sp.vault ? s.data : 0;
   if (h && rnd() < h * sp.armor) return lose(s, `crashed in ring ${c.ring}`, kept);
-  const x = s.by ? null : meets(c.id, s.leg, s.leg + sp.hours);
+  const x = meets(c.id, s.leg, s.leg + sp.hours);
   if (x && s.ok['c' + x.k.id + '_' + c.id]) { // never hit without having accepted the risk
     if (rnd() < CONFIG.comet.crash * sp.armor) return lose(s, 'was hit by the comet', kept);
     S.energy += CONFIG.comet.ice; say(`${s.name} flew through the comet and collected ice: +${CONFIG.comet.ice} energy.`);
   }
   if (c.kind === 'storm') s.leg += CONFIG.stormDelay;
-  if (c.kind === 'nest' && !s.by) { addNoise(CONFIG.nestNoise); say(`${s.name} woke a raider nest. Noise +${CONFIG.nestNoise}.`); }
+  if (c.kind === 'nest') { addNoise(CONFIG.nestNoise); say(`${s.name} woke a raider nest. Noise +${CONFIG.nestNoise}.`); }
   if (c.vis < 2) {
     c.vis = 2;
     const gain = c.kind === 'gas' || c.kind === 'rock' ? CONFIG.data.planet : CONFIG.data[c.kind] || CONFIG.data.hex;
@@ -447,25 +441,23 @@ function enter(s, c){ // the ship arrives in a hex
     c.w = 0;
     const life = S.cells.find(x => x.kind === 'life');
     if (c.name) S.cells.forEach(x => { if (dist(x, c) < CONFIG.planetGap) x.w = 0; }); // two planets are never neighbours
-    if (c.name && !s.by) {
+    if (c.name) {
       const close = dist(c, life) <= CONFIG.echoRange;
       S.cells.forEach(x => { if (dist(x, c) <= CONFIG.echoRange !== close) x.w = 0; });
       const t = `The living planet is ${close ? 'within' : 'more than'} ${CONFIG.echoRange} hexes ${close ? 'of' : 'from'} ${c.name}.`;
-      clue(0, t); say(`${s.name} surveyed ${c.name}, +${gain} data. ${t}`);
+      clue(s.by, t); say(`${s.name} surveyed ${c.name}, +${gain} data. ${t}`);
     }
-    if (c.kind === 'wreck' && !s.by) s.wrecks.push(c.id); // ONLINE: no stop, the choice waits
+    if (c.kind === 'wreck') { s.wrecks.push(c.id); say(`${s.name} found a wreck.`); } // ONLINE: no stop, the choice waits
   }
-  const p = s.by ? null : sp.scan ? CONFIG.probe[2] : probeSpec();
-  (sp.scan ? S.cells.filter(x => x.by === c.by && x !== c && dist(x, c) <= 2) : NEAR[c.id].map(i => S.cells[i])).forEach(x => sense(x, p));
+  const p = sp.scan ? CONFIG.probe[2] : probeSpec();
+  (sp.scan ? S.cells.filter(x => x !== c && dist(x, c) <= 2) : NEAR[c.id].map(i => S.cells[i])).forEach(x => sense(x, p));
   weigh();
 }
 function arriveHome(s){
   s.st = 'dock'; s.pos = DOCK[s.by]; s.route = []; s.ready = S.t + CONFIG.refit; s.wrecks = []; // a wreck nobody chose is lost
-  if (!s.by) {
-    s.data = Math.round(s.data * (1 + (spec(s).vault || 0))); S.data += s.data;
-    say(s.data ? `${s.name} is home with ${s.data} data.` : `${s.name} is home, with nothing new.`);
-    if (s.data) { if (!S.goal) tip(3, `${s.name} is home with ${s.data} data. Open Tech and choose what to research.`); pour(); }
-  }
+  s.data = Math.round(s.data * (1 + (spec(s).vault || 0))); S.data += s.data;
+  say(s.data ? `${s.name} is home with ${s.data} data.` : `${s.name} is home, with nothing new.`);
+  if (s.data) { if (!S.goal) tip(3, `${s.name} is home with ${s.data} data. Open Tech and choose what to research.`); pour(); }
   s.data = 0;
 }
 function flyShips(){
@@ -476,12 +468,11 @@ function flyShips(){
       if (s.st === 'out' && !s.ask && !S.over) depart(s);
     }
     if (S.over) return;
-    if (s.by && s.st === 'lost' && S.t > s.ready) s.st = 'dock';
   }
 }
 export function rebuild(s){
   if (S.over || s.st !== 'lost' || S.ore < CONFIG.rebuild) return false;
-  S.ore -= CONFIG.rebuild; s.st = 'dock'; s.pos = DOCK[0]; s.ready = S.t + 12;
+  S.ore -= CONFIG.rebuild; s.st = 'dock'; s.pos = DOCK[s.by]; s.ready = S.t + 12;
   say(`${s.name} is being rebuilt, ready in 12 h.`);
   return true;
 }
@@ -492,7 +483,14 @@ export function queue(id){ // everything to research, in order
   if (id) add(id);
   return out;
 }
-export function aim(id){ if (S.over || has(id)) return false; S.goal = id; pour(); return true; }
+// One goal for the whole lab. Anyone changes it, the newest order wins. Progress is kept per technology
+export function aim(by, id){
+  if (S.over || has(id)) return false;
+  S.goal = id; S.goalBy = by;
+  say(`${CREW[by].name} set the goal: ${TECH[id].name}.`);
+  pour();
+  return true;
+}
 function pour(){ // the data brought home moves the current research forward
   while (S.goal) {
     const k = queue(S.goal)[0], n = Math.min(S.data, TECH[k].cost - (S.prog[k] || 0));
@@ -500,7 +498,7 @@ function pour(){ // the data brought home moves the current research forward
     if (S.prog[k] < TECH[k].cost) return;
     S.tech[k] = 1; S.ver++;
     if (k === S.goal) S.goal = null;
-    if (k === 'ship3') S.ships.push(newShip(0, 2));
+    if (k === 'ship3') [0, 1, 2].forEach(by => S.ships.push(newShip(by, 2))); // one each: ids 6, 7, 8
     say(`${TECH[k].name} researched.${TECH[k].part ? ' Go to the Garage to fit it.' : ' ' + TECH[k].t + '.'}`);
   }
 }
@@ -527,7 +525,7 @@ export function repaint(s, i){ if (S.over || !PAINT[i]) return false; s.paint = 
 export function harvest(c, by = 0){
   if (S.over || c.vis < 2 || c.harv || !KINDS[c.kind].res || S.ore < CONFIG.harvCost) return false;
   S.ore -= CONFIG.harvCost; c.harv = true; point(by, 'harvest');
-  say(`${by ? CREW[by].name + '’s harvester is' : 'Harvester'} running. +${CONFIG.harvYield[c.kind]} ${KINDS[c.kind].res} a day.`);
+  say(`${CREW[by].name}’s harvester is running. +${CONFIG.harvYield[c.kind]} ${KINDS[c.kind].res} a day.`);
   return true;
 }
 export function rates(){
@@ -546,9 +544,9 @@ function addNoise(n){
   }
   S.noise = Math.min(S.noise, 100);
 }
-export function shield(){
+export function shield(by){
   if (S.over || !S.raid || S.raid.shield || S.energy < CONFIG.shieldCost) return false;
-  S.energy -= CONFIG.shieldCost; S.raid.shield = true; point(0, 'shield'); say('Shields are up.');
+  S.energy -= CONFIG.shieldCost; S.raid.shield = true; point(by, 'shield'); say(`${CREW[by].name} raised the shields.`);
   return true;
 }
 function hit(){
@@ -559,61 +557,30 @@ function hit(){
   say(`The raid cost ${dmg} hull.${lost}`);
   if (S.hull <= 0) S.over = {won:false, why:'raid'};
 }
-export function repair(){
+export function repair(by){
   if (S.over || S.ore < CONFIG.repairCost || S.hull >= CONFIG.hull) return false;
-  S.ore -= CONFIG.repairCost; S.hull = Math.min(CONFIG.hull, S.hull + CONFIG.repairHull); say(`Hull repaired to ${S.hull}.`);
+  S.ore -= CONFIG.repairCost; S.hull = Math.min(CONFIG.hull, S.hull + CONFIG.repairHull); say(`${CREW[by].name} repaired the hull to ${S.hull}.`);
   return true;
 }
 
-/* --- to-do list --- */
-export function tick(i, on){
-  if (S.over || !S.todo[i]) return false;
-  S.todo[i].done = on;
-  const done = S.todo.filter(t => t.done).length;
-  if (on && done > S.paid && S.paid < CONFIG.taskMax) { S.paid++; point(0, 'task'); S.energy += CONFIG.taskEnergy; say(`You finished a task. Station +${CONFIG.taskEnergy} energy.`); }
-  if (!S.boosted) S.boost = done === S.todo.length && done >= CONFIG.taskMax;
+/* --- to-do lists: one per commander. Their text stays on each phone --- */
+export function tick(by, i, on){
+  const list = S.todo[by];
+  if (S.over || !list[i]) return false;
+  list[i].done = on;
+  const done = list.filter(t => t.done).length, who = CREW[by].name;
+  if (on && done > S.paid[by] && S.paid[by] < CONFIG.taskMax) { S.paid[by]++; point(by, 'task'); S.energy += CONFIG.taskEnergy; say(`${who} finished a task. Station +${CONFIG.taskEnergy} energy.`); }
+  if (!S.boosted[by]) S.boost[by] = done === list.length && done >= CONFIG.taskMax;
   return true;
 }
-export function boost(k){
-  if (!S.boost || S.over || !['data', 'probe', 'hush'].includes(k)) return false;
-  S.boost = false; S.boosted = true; point(0, 'list');
-  if (k === 'data') { S.data += 8; say('The lab got 8 data.'); pour(); }
-  if (k === 'probe') { S.rack = CONFIG.rack; say('The probe rack is full.'); }
-  if (k === 'hush') { S.noise = Math.max(0, S.noise - 30); say('Running silent. Noise −30.'); }
+export function boost(by, k){ // only the owner of a full list, once a day
+  if (!S.boost[by] || S.over || !['data', 'probe', 'hush'].includes(k)) return false;
+  S.boost[by] = false; S.boosted[by] = true; point(by, 'list');
+  const who = CREW[by].name;
+  if (k === 'data') { S.data += 8; say(`${who}’s list: the lab got 8 data.`); pour(); }
+  if (k === 'probe') { S.rack[by] = CONFIG.rack; say(`${who}’s probe rack is full.`); }
+  if (k === 'hush') { S.noise = Math.max(0, S.noise - 30); say(`${who}’s list: running silent. Noise −30.`); }
   return true;
-}
-
-/* --- simulated teammates, until step 3 --- */
-export function askBearing(m){
-  if (S.over || m.due || S.t < m.bear || S.energy < CONFIG.bearingCost) return false;
-  S.energy -= CONFIG.bearingCost; m.due = S.t + CONFIG.bearingHours; m.bear = S.t + CONFIG.bearingWait;
-  say(`${CREW[m.i].name} is pointing a telescope at your sector.`);
-  return true;
-}
-function bearing(m){ // a bearing cuts the likely area in two, 80% sure
-  m.due = null;
-  const life = S.cells.find(c => c.kind === 'life'), side = m.i === 1;
-  const val = c => { if (!side) return c.ring; const [x, z] = pos(c), a = Math.atan2(z, x) - MID[0]; return steady(Math.atan2(Math.sin(a), Math.cos(a))); }; // ONLINE: steady
-  const L = S.cells.filter(c => c.w > 0).sort((a, b) => val(a) - val(b) || a.id - b.id);
-  let a = 0, cut = 0;
-  for (const c of L) { a += c.w; if (a >= S.wsum / 2) { cut = val(c); break; } }
-  const high = val(life) > cut, right = rnd() < CONFIG.bearingSure ? high : !high, p = CONFIG.bearingSure;
-  L.forEach(c => c.w *= val(c) > cut === right ? p : 1 - p); weigh();
-  const t = side ? `The planet is probably on the ${right ? 'right' : 'left'} side of your best guess.` : `The planet is probably ${right ? 'beyond ring ' + cut : 'in ring ' + cut + ' or closer'}.`;
-  clue(m.i, t + ' (80% sure)'); say(`${CREW[m.i].name}: ${t}`);
-}
-function mateTurn(m){
-  if (m.taskAt.length && S.t >= m.taskAt[0]) {
-    m.taskAt.shift(); m.done++; point(m.i, 'task'); S.energy += CONFIG.taskEnergy;
-    if (m.done === 3) { point(m.i, 'list'); S.noise = Math.max(0, S.noise - 10); say(`${CREW[m.i].name} finished a whole real-life list. Noise −10.`); }
-  }
-  if (m.due && S.t >= m.due) bearing(m);
-  if (S.ore >= 110) { const h = S.cells.find(c => c.by === m.i && c.vis === 2 && !c.harv && KINDS[c.kind].res); if (h) harvest(h, m.i); }
-  if (S.t >= m.next) {
-    m.next = S.t + 7 + rnd() * 9;
-    const s = S.ships.find(s => s.by === m.i && free(s)), l = S.cells.filter(c => c.by === m.i && c.vis < 2 && !danger(c) && dist(c, S.cells[DOCK[m.i]]) <= spec({by:m.i}).range - 1);
-    if (s && l.length) send(s, pick(l).id, true);
-  }
 }
 
 /* --- move time forward by exactly one step --- */
@@ -626,8 +593,7 @@ export function step(){ // ONLINE: no parameter any more. Every device takes the
   flyComets(); flyProbes(); flyShips();
   if (S.over) return;
   S.ships.forEach(giveUp);
-  S.mates.forEach(mateTurn);
   if (S.raid && S.t >= S.raid.at) hit();
-  if (day() !== d0) { S.todo.forEach(t => t.done = false); S.paid = 0; S.boost = S.boosted = false; S.mates.forEach(planMate); }
+  if (day() !== d0) { S.todo.forEach(list => list.forEach(t => t.done = false)); S.paid = [0, 0, 0]; S.boost = [false, false, false]; S.boosted = [false, false, false]; }
   if (S.energy <= 0 && !S.over) { S.energy = 0; S.over = {won:false, why:'energy'}; }
 }

@@ -2,15 +2,13 @@
 import * as R from '../../rules.js';
 import { $ } from '../dom.js';
 import { local, garage } from '../local.js';
-import { startGame } from '../session.js';
-import { loadTasks } from '../tasks.js';
-import { W, wipe } from '../world/kit.js';
-import { V } from '../world/camera.js';
+import { testing, me } from '../session.js';
+import { myShips } from './text.js';
+import { W } from '../world/kit.js';
 import { beam } from '../world/sync.js';
-import { enterHangar, resetHangar } from '../garage/hangar.js';
+import { enterHangar } from '../garage/hangar.js';
 import { drawGarage } from '../garage/panel.js';
 import { drawPanels } from './panels.js';
-import { drawTasks } from './sheets.js';
 
 // Opens a sheet, or closes it if it is already open
 export function openSheet(id) {
@@ -35,7 +33,7 @@ export function openGarage(id, cat) {
   local.armed = null;
   beam(null);
   if (id !== undefined) garage.ship = id;
-  else if (!R.S.ships[garage.ship] || R.S.ships[garage.ship].by) garage.ship = 0;
+  else if (!R.S.ships[garage.ship] || R.S.ships[garage.ship].by !== me()) garage.ship = myShips()[0].id;
   if (cat) garage.cat = cat;
   garage.on = true;
   garage.pre = null;
@@ -71,27 +69,7 @@ export function section(k) {
   drawPanels();
 }
 
-// A new game with a new seed, starting now. One game per browser, so the old one is erased.
-// The 3D world is kept: only what shows S is reset
+// A new game makes a new link. Nobody can end a shared game: this one goes on, for the others too
 export function newSystem() {
-  if (!confirm('Erase the current game?')) return;
-  if (local.sheet) openSheet(local.sheet);
-  startGame(loadTasks());
-  Object.assign(local, {sel: null, reveal: false, fresh: false, armed: null, ship: 0, note: null, tipped: false, away: null});
-  garage.ship = 0;
-  resetHangar();
-  W.key.intensity = 0.12;
-  W.sig = {};
-  W.trk = null;
-  W.planK = null;
-  W.rng = null;
-  W.berthK = null;
-  W.cometK = null;
-  W.models.clear();
-  W.ships.clear();
-  W.fleet = {};
-  wipe(W.labels);
-  Object.assign(V, {goAz: R.MID[0], goOver: 0, zoom: 1, follow: null});
-  drawTasks();
-  drawPanels();
+  location.href = location.pathname + (testing ? '?test=fast' : '');
 }

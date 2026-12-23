@@ -263,7 +263,7 @@ export function renderGarage(now, dt) {
     view.part = m.userData.part[garage.cat];
   }
   // The other docked ships, parked at the back
-  const parked = R.S.ships.filter(x => !x.by && x !== s && x.st === 'dock');
+  const parked = R.S.ships.filter(x => x.by === s.by && x !== s && x.st === 'dock');
   const parkedKey = parked.map(x => x.id + modKey(x)).join();
   if (view.parkedKey !== parkedKey) {
     view.parkedKey = parkedKey;

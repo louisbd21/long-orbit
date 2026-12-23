@@ -130,10 +130,11 @@ export function bindGarage() {
         drawTech();
         return;
       }
-      if (give('install', {ship: s.id, slot: garage.cat, part: i})) {
+      give('install', {ship: s.id, slot: garage.cat, part: i}).then(ok => {
+        if (!ok) return;
         garage.pre = null;
         popPart();
-      }
+      });
     } else {
       garage.pre = s.mods[garage.cat] === i ? null : i;
     }
