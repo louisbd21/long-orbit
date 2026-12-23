@@ -20,6 +20,7 @@
 7. Friends see each other's full tasks. So a real login comes before any task is saved.
 8. (23 Dec) To-do list in `game.html`, kept simple for now: ticking a task is an order (`task`). The text stays on the device (localStorage) and can be renamed at any time. The number of tasks is fixed when a game starts: no add or remove button until there is an order for it.
 9. (23 Dec) The tuning sliders are gone. Only "Show the whole map" (screen only) and "Restart" remain.
+10. (23 Dec) Real time: spec approved in `docs/features/real-time.md`. The game runs from a start time even with the page closed, the save is seed + start time + orders, a ship with no answer for 24 game hours turns home without risk, wrecks no longer stop the ship (new order `salvage`), raid warning 30 game hours (10 real hours). Next: `/build-feature real-time`.
 
 ## How the screen is built (step 2b)
 - `game/session.js` is the only door to S. `give('send', {ship, cell, safe})` writes an order `{id, tick, by:0, ...}`, applies it with `applyOrder()` and keeps it. In step 3 this file sends the order to the database instead.
