@@ -1,5 +1,5 @@
 # Multiplayer: three commanders, three phones, one game
-Status: built (23 Dec 2026), on `feature/multiplayer`, not merged
+Status: built (23 Dec 2026), merged into `main` (23 Dec 2026)
 
 Step 3 of `docs/online-plan.md`. The decisions were made in rounds, see `docs/features/multiplayer-map.md`.
 
