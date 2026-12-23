@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Long Orbit prototype</title>
+<meta name="claude:search" content="Playable prototype of a co-op space exploration strategy game seen from a captain's seat. Through a white cockpit window you look over a large hex map hidden in fog. Fire probes in one direction to estimate where life could be, plan ship routes around asteroid zones, bring data home, research a simple tech tree, fit modules and paint to each ship in a garage, and fight off raiders. Ticking off a daily to-do list powers the station, and each commander has a personal score.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&display=swap">
+<style>
+/* Coque blanche, verre pétrole, une seule alerte corail. Le vert : seulement la planète vivante. */
+:root{color-scheme:dark;--ink:#0b3238;--ink2:#476a70;--hull:#f3f6f6;--hull2:#cfdadc;--glass:#062a30;--holo:#d9f4f2;--soft:#a5cccc;--you:#ffd35c;--mika:#ff9fb8;--noa:#8fdcf5;--alert:#ff6f59}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#04191f;color:var(--holo);font:16px/1.4 Saira,"Segoe UI",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+h1,h2,p{margin:0}h2{font-size:21px;font-weight:600;line-height:1.15}
+button{font:600 16px/1.2 Saira,"Segoe UI",sans-serif;color:var(--ink);background:var(--hull);border:0;border-radius:22px;padding:10px 18px;min-height:44px;cursor:pointer}
+button:hover{background:#fff}button:active{transform:scale(.97)}
+button:disabled{background:#ffffff1f;color:var(--soft);cursor:not-allowed}
+button.line{background:transparent;color:var(--holo);box-shadow:inset 0 0 0 1.5px #d9f4f280}
+button.line:hover{background:#d9f4f21f}
+:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#ship{position:fixed;inset:0;overflow:hidden}
+#view{position:absolute;left:0;top:0;width:100%;touch-action:none;cursor:grab;display:block}
+#view.drag{cursor:grabbing}
+#hull{position:absolute;inset:-14px;width:calc(100% + 28px);height:calc(100% + 28px);pointer-events:none}
+#strip{stroke:#9fd6d6;stroke-width:2.5;fill:none}
+.raid #strip{stroke:var(--alert);stroke-width:6;animation:al 1s steps(2) infinite}
+@keyframes al{50%{stroke:#8f2f27}}
+/* plaque du haut : temps */
+#top{position:absolute;top:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:linear-gradient(#fff,var(--hull2));color:var(--ink);padding:6px 34px 8px;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,22px 100%);white-space:nowrap}
+#top b{font-size:20px;font-weight:600}#top small{font-size:14px;color:var(--ink2);display:inline-block;min-width:42px}
+#speed{display:flex;gap:2px}
+#speed button{width:44px;padding:0;border-radius:8px;background:transparent;display:grid;place-items:center}
+#speed svg{width:18px;height:18px;fill:var(--ink2)}
+#speed [aria-pressed=true]{background:var(--ink)}#speed [aria-pressed=true] svg{fill:#fff}
+/* alerte et messages */
+#alerts{position:absolute;top:70px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 56px);display:grid;justify-items:center;gap:10px;z-index:4;pointer-events:none}#alerts>*{pointer-events:auto}
+#raid{text-align:center;display:grid;justify-items:center;gap:8px}
+#ask{position:absolute;left:50%;transform:translateX(-50%);z-index:4;width:max-content;background:#04242af2;border:2px solid var(--alert);border-radius:4px 18px 4px 18px;padding:14px 18px;max-width:min(620px,calc(100% - 56px))}#ask p{font-size:18px;margin-bottom:12px}#ask b{color:var(--you)}#askB{display:flex;flex-wrap:wrap;gap:8px}#askB button{flex:1 1 150px}
+button.risk{background:var(--alert);color:#2b0905}button.risk:hover{background:#ff8a77}
+#raid p{font-size:22px;font-weight:600;line-height:1.15;background:#7a231fe6;color:#fff;padding:8px 18px;border-radius:8px}
+#raid button{background:var(--alert);color:#2b0905}
+#say{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:min(620px,calc(100% - 64px));text-align:center;pointer-events:none;padding:6px 16px;border-radius:8px;background:#04191fcc;font-size:17px}
+/* navigation du regard */
+#look{position:absolute;inset:auto 0;display:flex;justify-content:space-between;pointer-events:none;padding:0 max(26px,3.2vw)}
+#look button{pointer-events:auto;background:#04191fb3;color:var(--holo);border-radius:8px;display:flex;align-items:center;gap:8px;padding:8px 14px}
+#look i{width:12px;height:12px;border-radius:50%}
+#look svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.5}
+#where{position:absolute;left:max(30px,4vw);top:30px;font-size:22px;font-weight:600;line-height:1.1;pointer-events:none;text-shadow:0 0 8px #04191f;display:grid;gap:8px;justify-items:start}
+#bBest{pointer-events:auto;background:#04191fb3;border-radius:8px;font-weight:500;font-size:15px;padding:8px 12px}#bBest b{color:var(--you);font-size:18px}
+#where small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+#sys{position:absolute;right:max(30px,4vw);top:28px;background:#04191fb3;border-radius:8px}
+#sys:hover,#look button:hover{background:#0b3238}
+</style>
+<div id="ship">
+  <canvas id="view" aria-label="View of the star system through the cockpit window. Tap a hex to give an order there."></canvas>
+  <svg id="lead" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><path id="leadP" fill="none" stroke="#d9f4f2" stroke-width="1.5"/></svg>
+  <svg id="hull" aria-hidden="true">
+    <defs>
+      <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#e6edee"/><stop offset="1" stop-color="#b9c8cb"/></linearGradient>
+      <linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path id="glare" fill="url(#gg)"/><path id="body" fill="url(#gh)" fill-rule="evenodd"/><path id="bevel" fill="none" stroke="#8ea4a9" stroke-width="7"/><path id="strip"/><path id="seams" fill="none" stroke="#a9babd" stroke-width="1.5"/>
+  </svg>
+  <div id="where"><span id="whereT">Your sector</span><button id="bBest" class="line" hidden></button></div>
+  <button id="sys" class="line">Whole system</button>
+  <div id="look"><button id="lkL" class="line"></button><button id="lkR" class="line"></button></div>
+  <div id="top"><h1 hidden>Long Orbit</h1><div><b id="vDay">Day 1</b> <small id="vHour">00:00</small></div>
+    <div id="speed" role="group" aria-label="Game speed">
+      <button data-sp="0" id="sp0" aria-label="Pause"><svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button><button data-sp="1" id="sp1" aria-label="Play"><svg viewBox="0 0 18 18"><path d="M4 2l12 7-12 7z"/></svg></button><button data-sp="4" id="sp4" aria-label="Fast"><svg viewBox="0 0 18 18"><path d="M1 3l8 6-8 6zM9 3l8 6-8 6z"/></svg></button></div></div>
+  <div id="alerts"><div id="raid" role="alert" hidden><p id="raidTxt"></p><button id="bShield"></button></div><div id="ask" role="alert" hidden><p id="askT"></p><div id="askB"></div></div></div>
+  <p id="say" aria-live="polite"></p>
+
+<style>
+/* ordre holographique accroché à l'hexagone */
+#order{position:absolute;left:0;top:0;width:296px;z-index:3;background:#04242ae0;border:1.5px solid #d9f4f2a6;border-radius:4px 18px 4px 18px;padding:14px 16px}
+#order p{margin:6px 0 10px;font-size:15px;color:var(--soft)}
+#order dl{display:flex;gap:18px;margin:0 0 12px}#order dt{font-size:13px;color:var(--soft)}#order dd{margin:0;font-size:20px;font-weight:600;line-height:1.1;white-space:nowrap}
+#oActs{display:grid;gap:8px}#oActs small{display:block;font-weight:500;font-size:13px;margin-top:2px}#oActs button{border-radius:14px}#order p.warn{color:var(--you);margin:0 0 10px;font-size:14px}
+.chips{display:flex;gap:6px}.chips button{flex:1;padding:6px 4px;background:transparent;color:var(--holo);box-shadow:inset 0 0 0 1.5px #d9f4f259;font-size:15px}.chips button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--you);background:#ffd35c1f}
+#order .x{position:absolute;right:2px;top:2px;width:44px;height:44px;padding:0;background:transparent;color:var(--holo);font-size:22px}
+#ghost{position:absolute;left:0;top:0;width:60px;pointer-events:none;z-index:6}
+#aim{position:absolute;left:0;top:0;pointer-events:none;background:#04242ae6;border:1.5px solid var(--you);border-radius:8px;padding:4px 12px;font-weight:600;white-space:nowrap;z-index:6}
+#aim.no{border-color:var(--alert)}
+/* feuilles de verre : liste, indices, équipage */
+.sheet{position:absolute;right:max(26px,3.4vw);width:330px;overflow-y:auto;background:#04242aeb;border:1.5px solid #d9f4f2a6;border-radius:18px 4px 18px 4px;padding:16px;z-index:4;overscroll-behavior:contain}
+.sheet h2{padding-right:44px;margin-bottom:8px}
+.sheet>.x{position:absolute;right:4px;top:4px;width:44px;height:44px;padding:0;background:transparent;color:var(--holo);font-size:22px}
+.soft{color:var(--soft);font-size:15px}
+.task{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.task input[type=checkbox]{appearance:none;width:30px;height:30px;margin:7px;flex:none;border:2px solid var(--holo);border-radius:50%;cursor:pointer}
+.task input[type=checkbox]:checked{background:radial-gradient(circle,var(--you) 0 45%,transparent 50%);border-color:var(--you)}
+.task input[type=text]{flex:1;font:16px Saira,"Segoe UI",sans-serif;color:inherit;background:transparent;border:0;border-bottom:1px solid #d9f4f240;height:44px;padding:0 4px;user-select:text;-webkit-user-select:text}
+.task input[type=checkbox]:checked+input{color:var(--soft);text-decoration:line-through}
+.task button{width:44px;padding:0;background:transparent;color:var(--soft);font-size:20px}
+.acts{display:grid;gap:8px;margin-top:12px}
+.bar{height:6px;background:#ffffff24;border-radius:3px;margin:8px 0 12px}.bar i{display:block;height:100%;background:var(--holo);border-radius:3px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.mate{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center}
+.ship{background:#0b3a4180;border-radius:4px 14px 4px 14px;padding:12px}.ship .top{display:flex;gap:12px;align-items:center}.ship .top svg{width:52px;height:38px;flex:none}.ship .top>div{flex:1}.ship b{display:block;font-size:18px;line-height:1.2}.ship strong{font-size:22px;line-height:1;text-align:right}.ship strong small{display:block;font-size:13px;font-weight:400;color:var(--soft)}.hot{color:#ff9c8b;font-weight:600}
+.fuel{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--soft);margin:8px 0}.fuel .bar{flex:1;margin:0}.row{display:flex;flex-wrap:wrap;gap:6px}.row button{flex:1 1 auto;padding:8px 10px;font-size:15px}.ship p{margin:6px 0 10px}
+.specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 0}.specs dt{font-size:13px;color:var(--soft)}.specs dd{margin:0;font-weight:600}
+#shTech{inset:0!important;width:auto;max-height:none!important;border:0;border-radius:0;background:#062a30;padding:18px 24px 128px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+@media(max-width:1119px){#shTech{padding-bottom:90px}}
+#tTop{display:flex;align-items:center;gap:14px;flex:none}#tTop h2{font-size:30px;margin:0 auto 0 0;padding:0}#tData{font-size:17px;background:#0d3d44;border-radius:10px;padding:9px 14px}#tData b{font-size:20px}#tTop button{border-radius:10px}
+#techBody{flex:1;min-height:0;overflow-y:auto;display:flex;overscroll-behavior:contain}#techBody>div{margin:auto;width:100%;max-width:1200px}#techT{margin:0;font-size:22px;font-weight:600;line-height:1.15}#shTech .bar{height:8px;margin:10px 0}#shTech .bar i{background:var(--you)}#techP{color:#d3e8e7;margin-bottom:18px}.scroll{overflow-x:auto;overscroll-behavior:contain}
+#tree{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 52px;min-width:800px}#treeL{position:absolute;inset:0;pointer-events:none}#treeL path{fill:none;stroke:#3d6b70;stroke-width:3}#treeL .ready{stroke:#d9f4f2}#treeL .done{stroke:#4fb0b2}#treeL .path{stroke:var(--you)}
+.tn{position:relative;display:flex;gap:12px;align-items:center;text-align:left;border-radius:14px;padding:10px 14px 10px 10px;min-height:88px;font-weight:400;font-size:15px;line-height:1.25;background:#0d3d44;color:#fff;box-shadow:inset 0 0 0 1.5px #3d6b70}.tn:hover{background:#14525a}.tn i{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#062a30;color:#d9f4f2}.tn svg{width:30px;height:30px}.tn b{display:block;font-size:17px;line-height:1.2}.tn small{display:block;font-size:14px;font-weight:600;color:#d9f4f2;margin-top:3px}
+.tn.open{background:#f3f6f6;color:var(--ink);box-shadow:none}.tn.open:hover{background:#fff}.tn.open i{background:var(--ink)}.tn.open small{color:var(--ink2)}.tn.now{background:var(--you);color:#20130c;box-shadow:none}.tn.now i{background:#20130c;color:var(--you)}.tn.now small{color:#20130c}.tn.path{box-shadow:inset 0 0 0 2.5px var(--you)}.tn.path small{color:var(--you)}.tn.done{background:#17686e;color:#fff;box-shadow:none}.tn.done i{background:#d9f4f2;color:#17686e}
+.ingarage>*:not(#view):not(#garage):not(#dash),.intech>*:not(#view):not(#shTech):not(#dash){display:none!important}
+#garage{position:absolute;inset:0;color:var(--ink);z-index:8}#gStage{position:absolute;inset:0;touch-action:none;cursor:grab}#gStage:active{cursor:grabbing}
+#gTop{position:absolute;left:24px;right:24px;top:18px;display:flex;align-items:center;gap:14px;pointer-events:none}#gTop>*{pointer-events:auto}#gTop h2{font-size:30px}#gTabs{display:flex;gap:4px;margin-right:auto}#gTabs button{border-radius:10px;background:#ffffffb3;padding:8px 16px}#gTabs [aria-pressed=true]{background:var(--ink);color:#fff}#gOre{font-size:17px;background:#ffffffb3;border-radius:10px;padding:9px 14px}#gOre b{font-size:20px}#gX{background:var(--ink);color:#fff;border-radius:10px}
+#gStats{position:absolute;left:24px;top:84px;width:290px;background:#06242aeb;color:var(--holo);border-radius:4px 20px 4px 20px;padding:18px 20px}#gStats h2{font-size:28px}#gStats>p{font-size:15px;color:var(--soft);margin:2px 0 12px}#gStats>p.hot{color:#ff9c8b}#gStats>button{margin-bottom:12px;width:100%}
+.load{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:baseline;margin-bottom:16px}.load div{grid-column:1/-1;grid-row:2;display:flex;gap:4px}.load i{flex:1;height:14px;border-radius:3px;background:#ffffff24}.load .on{background:#d9f4f2}.load .new{background:var(--you)}.load .gone{background:#ffffff24;box-shadow:inset 0 0 0 1.5px #d9f4f2}.load .bad{background:var(--alert)}.load.over b{color:#ff9c8b}
+.sb{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:15px;margin-bottom:11px;font-weight:600}.sb em{font-style:normal;font-weight:400;text-align:right;color:var(--soft);font-size:14px}.sb em.up{color:var(--you)}.sb em.dn{color:#ff9c8b}.sb div{grid-column:1/-1;height:7px;background:#ffffff24;border-radius:4px;display:flex;overflow:hidden}.sb i{background:#d9f4f2}.sb i.up{background:var(--you)}.sb i.dn{background:var(--alert)}
+#gBot{position:absolute;left:24px;right:24px;bottom:90px;display:grid;gap:10px;pointer-events:none}#gBot>*{pointer-events:auto}#gCats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#gCats button{display:flex;gap:12px;align-items:center;text-align:left;background:#06242aeb;color:var(--holo);border-radius:4px 16px 4px 16px;padding:10px 14px;min-height:72px}#gCats svg{width:34px;height:34px;flex:none}#gCats b{display:block;font-size:18px}#gCats small{display:block;font-weight:400;font-size:14px;color:var(--soft)}#gCats button:hover{background:#0b3a41}#gCats [aria-pressed=true],#gCats [aria-pressed=true]:hover{background:#fff;color:var(--ink)}#gCats [aria-pressed=true] small{color:var(--ink2)}
+#gMods{display:flex;gap:8px;margin-left:314px;overflow-x:auto;scrollbar-width:thin}.mod{flex:1 1 0;min-width:168px;background:#fffffff5;border-radius:4px 16px 4px 16px;padding:12px 14px;cursor:pointer;display:grid;grid-template-rows:auto 1fr auto auto;gap:4px;border:3px solid transparent}.mod b{font-size:17px;line-height:1.2}.mod p{font-size:14px;line-height:1.3;color:var(--ink2)}.mod .w{font-size:14px;font-weight:600}.mod button{margin-top:4px;padding:8px 6px;border-radius:10px;font-size:15px;background:var(--you)}.mod button:disabled{background:#0b323817;color:var(--ink2)}.mod button.line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink2)}.mod.on{border-color:var(--ink)}.mod.sel{border-color:var(--you)}.mod.locked b,.mod.locked p{opacity:.75}
+.sw{flex:1 1 0;min-width:92px;background:#fffffff5;border-radius:4px 16px 4px 16px;border:3px solid transparent}.sw i{display:block;height:42px;border-radius:8px;margin-bottom:6px;box-shadow:inset 0 0 0 1px #0b323833}.sw[aria-pressed=true]{border-color:var(--ink)}
+@media(max-width:899px){#gStats{width:240px;padding:14px 16px}#gMods{margin-left:0}#gCats button{flex-direction:column;gap:4px;text-align:center;padding:8px 4px}#gCats small{display:none}#gCats b{font-size:15px}#gCats svg{width:28px;height:28px}}
+@media(max-width:759px){#gTop{left:12px;right:12px;top:10px;gap:6px;flex-wrap:wrap}#gTop h2{font-size:22px;margin-right:auto}#gTabs{order:5;width:100%;margin:0}#gTabs button{flex:1;padding:8px}#gStats{left:12px;right:12px;width:auto;top:112px;padding:10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}#gStats h2,#gStats>p{display:none}#gStats>p.hot{display:block;grid-column:1/-1;margin:0}#gStats>button{grid-column:1/-1;margin:0}.load,.sb{margin:0 0 4px}.sb{font-size:14px}.sb em{font-size:13px}.load{gap:3px}.load i{height:9px}#gBot{left:12px;right:12px;bottom:84px}#gMods{scroll-snap-type:x proximity}.mod{flex:0 0 62%;scroll-snap-align:start}#gCats{gap:4px}#gX{padding:8px 12px}#shTech{padding:10px 12px 84px}#tTop{gap:6px}#tTop h2{font-size:22px}#tTop button{padding:8px 12px}#tree{grid-template-columns:repeat(3,224px);gap:10px 34px;min-width:max-content}}
+
+.mate button{grid-column:2/-1;font-size:15px;padding:8px}.mate i{width:14px;height:40px;border-radius:7px}
+.mate strong{font-size:26px;font-weight:600;line-height:1;text-align:right}.mate strong small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+label.tune{display:grid;grid-template-columns:1fr auto;font-size:15px}
+label.tune input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--you);margin:0}
+summary{cursor:pointer;min-height:44px;line-height:44px;font-weight:600}
+#end{position:absolute;left:0;right:0;top:0;display:grid;place-items:center;padding:60px 32px 40px;background:#04191fc4;z-index:3;overflow:auto}
+#end.won{background:linear-gradient(#04191f00 35%,#04191ff0 80%);place-items:end center}
+#end>div{max-width:560px;width:100%;text-align:center}
+#end h2{font-size:clamp(30px,5vw,46px)}#end p{margin:10px 0 14px;font-size:17px}
+#rank{display:flex;justify-content:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+#rank span{padding:8px 16px;border-radius:8px;background:#04242a;border-bottom:4px solid var(--c)}#rank b{display:block;font-size:26px;line-height:1.1}
+</style>
+  <div id="order" hidden><button class="x" id="oX" aria-label="Close">×</button><div id="oInfo"></div><div id="oActs"></div></div>
+  <div id="end" hidden><div><h2 id="endT"></h2><p id="endP"></p><div id="rank"></div><button id="bAgain">Start a new system</button></div></div>
+  <div class="sheet" id="shTodo" hidden><button class="x" data-close aria-label="Close">×</button><h2>My real-life list</h2><p class="soft" id="todoNote" style="margin-bottom:8px"></p><div id="tasks"></div><button class="line" id="bAddTask" style="margin-top:8px">Add a task</button>
+    <div id="boost" class="acts" hidden><b>List finished. Pick one boost:</b><button data-boost="data">+8 data for the lab</button><button data-boost="probe">Refill the probe rack</button><button data-boost="hush">Noise −30</button></div>
+    <p class="soft" style="margin-top:12px">Sample tasks: replace them with yours. In this fast version the list resets every game day.</p></div>
+  <div class="sheet" id="shFleet" hidden><button class="x" data-close aria-label="Close">×</button><h2>Fleet</h2><ul id="fleet"></ul><div class="ship" id="rackBox" style="margin-top:10px"></div></div>
+  <div class="sheet" id="shTech" hidden><div id="tTop"><h2>Tech</h2><span id="tData"></span><button data-close>Back to the map</button></div><div id="techBody"><div><h3 id="techT"></h3><div class="bar" id="techB" hidden><i id="techBi"></i></div><p id="techP"></p><div class="scroll"><div id="tree"></div></div></div></div></div>
+  <div class="sheet" id="shCrew" hidden><button class="x" data-close aria-label="Close">×</button><h2>Commanders</h2><p class="soft" style="margin-bottom:12px">You win or lose together. Points decide who is named best commander.</p><ul id="crew"></ul><details style="margin-top:8px" open><summary>Clues</summary><ul id="clues"></ul></details><div class="acts"><button class="line" id="bRepair"></button></div>
+    <details id="tuneBox" style="margin-top:8px"><summary>Tuning</summary><div id="tune"></div><div class="acts"><button class="line" id="bReveal">Show or hide the whole map</button><button class="line" id="bRestart">Restart with a new system</button></div></details></div>
+
+<style>
+#dash{position:absolute;left:0;right:0;bottom:0;color:var(--ink);background:linear-gradient(#fff,#e9efef 38%,#c3d0d3);border-radius:50% 50% 0 0/26px 26px 0 0;box-shadow:0 -3px 0 #8ea4a9,0 -16px 30px #04191f8c,inset 0 3px 0 #fff;display:flex;align-items:center;justify-content:space-between;gap:10px 18px;padding:18px max(22px,3vw) 12px;z-index:5}
+#gauges{display:flex;gap:6px}
+.g{text-align:center;font-size:13px;line-height:1.2;color:var(--ink2);width:70px;white-space:nowrap}
+.g svg{width:58px;height:58px;display:block;margin:0 auto 2px}
+.g text{font:600 19px Saira,"Segoe UI",sans-serif;fill:#fff;text-anchor:middle}
+.g b{color:var(--ink);font-weight:600;display:block}
+.g em{display:none;font-style:normal}@media(max-width:759px){.g em{display:inline;margin-left:5px}}
+.g.low b{color:#b32d1b}
+#bays{display:flex;gap:8px}
+.bay{width:92px;height:86px;border-radius:14px;padding:4px 2px;background:var(--glass);color:var(--holo);box-shadow:inset 0 2px 8px #000a,0 1px 0 #fff;font-size:13px;font-weight:500;line-height:1.15;touch-action:none;cursor:grab;display:grid;justify-items:center;align-content:center;white-space:nowrap}
+.bay:hover{background:#0b3a41}.bay svg{height:36px;width:50px}.bay b{font-size:14px}.bay *{pointer-events:none}
+.bay.out{cursor:pointer}.bay.out svg{opacity:.3}
+.bay[aria-pressed=true]{box-shadow:0 0 0 3px var(--you)}.bay.ask{background:#8f2f27;animation:bk 1s steps(2) infinite}@keyframes bk{50%{background:#5b1d18}}
+#keys{display:flex;gap:6px}
+#keys button{border-radius:14px;height:86px;width:74px;padding:6px;background:transparent;box-shadow:inset 0 0 0 1.5px #8ea4a9;font-size:15px;line-height:1.2}
+#keys b{display:block;font-size:24px;line-height:1.15}
+#keys [aria-expanded=true]{background:var(--ink);color:#fff}
+#keys .ping{background:var(--you);box-shadow:none}
+/* les trois sections de la console : carte, garage, tech */
+#tabs{display:flex;gap:4px;padding:4px;border-radius:18px;background:#0b32381f;box-shadow:inset 0 1px 3px #0b323840}
+#tabs button{flex:1;height:46px;padding:4px 10px;border-radius:14px;background:transparent;display:grid;grid-template-columns:auto minmax(0,auto);column-gap:10px;justify-content:center;justify-items:start;align-content:center;font-size:16px;line-height:1.15}
+#tabs svg{width:28px;height:28px;grid-row:1/3;align-self:center}
+#tabs small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:var(--ink2)}#tabs em{font-style:normal}
+#tabs button:hover{background:#ffffffb3}#tabs button.ping{background:var(--you)}#tabs .ping small{color:var(--ink)}
+#tabs button[aria-current=page]{background:var(--ink);color:#fff}#tabs [aria-current=page] small{color:var(--soft)}
+@media(min-width:1120px){#tabs button{flex:none;width:104px;height:78px;padding:4px 6px;grid-template-columns:minmax(0,1fr);justify-items:center}#tabs svg{grid-row:auto}}
+@media(min-width:1120px) and (max-width:1319px){#dash{gap:10px;padding:18px 16px 12px}#tabs button{width:84px}#tabs em{display:none}.bay{width:84px}.g{width:66px}#gauges{gap:4px}#keys button{width:64px}}
+@media(max-width:1119px){#dash{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"bays gauges gauges" "tabs tabs keys";gap:8px 14px;padding:16px max(22px,3vw) 10px}#tabs{grid-area:tabs}#keys{grid-area:keys}#bays{grid-area:bays}#gauges{grid-area:gauges;gap:4px;justify-content:space-around;align-items:center}#keys button{height:54px;width:auto;padding:4px 14px;display:flex;align-items:center;gap:8px;white-space:nowrap}#keys b{font-size:20px}.bay{width:84px;height:80px}.g{width:66px}.g svg{width:48px;height:48px}}
+@media(max-width:759px){#dash{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"gauges gauges" "bays bays" "tabs keys";gap:6px;padding:14px 10px 8px}#tabs{padding:3px;gap:2px;border-radius:16px}#tabs button{height:44px;padding:2px;grid-template-columns:minmax(0,1fr);justify-items:center;font-size:14px;line-height:1.1}#tabs svg,#tabs em{display:none}#keys{gap:4px}#keys button{flex:1;height:50px;padding:2px;display:block;font-size:13px;line-height:1.1}#keys b{font-size:16px}#bays{gap:6px}.bay{flex:1;width:auto;height:68px}.bay svg{height:24px}.g{width:76px}.g svg{display:none}.g b{font-size:14px}}
+/* la navigation garde la même place et la même taille dans les trois sections */
+.ingarage #dash{z-index:9}.ingarage .bay{cursor:pointer}
+@media(min-width:1120px){#gBot{bottom:128px}}@media(min-width:1120px) and (max-height:640px){.sb{margin-bottom:5px}}
+@media(max-width:1119px){.ingarage #bays,.ingarage #gauges,.intech #bays,.intech #gauges{display:none}.ingarage #dash,.intech #dash{grid-template-areas:"tabs tabs keys"}}
+@media(max-width:759px){.ingarage #dash,.intech #dash{grid-template-areas:"tabs keys"}}
+@media(max-height:660px) and (min-width:760px){#gStats{top:70px;padding:12px 18px}#gStats>p:not(.hot){display:none}}
+@media(min-width:561px){.side #alerts{top:118px}.side #alerts,.side #say,.side #ask{left:calc((100% - 350px)/2);max-width:calc(100% - 430px)}}
+@media(max-width:899px){#where{left:48px}#sys{right:44px}#raid p{font-size:18px}}
+@media(max-width:560px){#where{top:64px;left:22px;font-size:19px}#sys{top:60px;right:20px;padding:8px 12px;font-size:15px}#alerts{top:118px;max-width:calc(100% - 40px)}#raid p{font-size:16px}#ask{padding:12px}#ask p{font-size:16px}#askB button{flex-basis:100%}#look{padding:0 18px}#where{left:32px!important}#sys{right:30px!important}.sheet{left:14px;right:14px;width:auto}#top{gap:6px;padding:4px 26px 6px}#say{font-size:15px;max-width:calc(100% - 44px)}}
+</style>
+  <div id="dash">
+    <nav id="tabs" aria-label="Console sections">
+      <button data-sec="map" id="kMap" aria-current="page"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l6 3.500v7L16 17l-6-3.500v-7zM10 13.500L16 17v7l-6 3.500L4 24v-7zM22 13.500l6 3.500v7l-6 3.500-6-3.500v-7z"/></svg><span>Map</span><small id="nMap"></small></button>
+      <button data-sec="garage" id="kFleet" aria-current="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 27V13l12-8 12 8v14"/><path d="M10 27V17h12v10M10 22h12"/></svg><span>Garage</span><small id="nGar"></small></button>
+      <button data-sec="tech" id="kTech" aria-current="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="16" r="3.500"/><circle cx="25" cy="7" r="3.500"/><circle cx="25" cy="25" r="3.500"/><path d="M10.500 16H16M21.500 7H16v18h5.500"/></svg><span>Tech</span><small id="nTech"></small></button>
+    </nav>
+    <div id="bays"></div>
+    <div id="gauges"></div>
+    <div id="keys"><button data-sheet="shTodo" id="kTodo" aria-expanded="false"><b id="kT">0/3</b>My list</button><button data-sheet="shCrew" id="kCrew" aria-expanded="false"><b id="kP">0</b>Crew</button></div>
+  </div>
+  <div id="garage" hidden><div id="gStage"></div><div id="gTop"><h2>Garage</h2><div id="gTabs" role="group" aria-label="Ship"></div><span id="gOre"></span><button id="gX">Back to the map</button></div><div id="gStats"></div><div id="gBot"><div id="gMods"></div><div id="gCats" role="group" aria-label="Part of the ship"></div></div></div>
+  <div id="ghost" hidden></div><div id="aim" hidden></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+/* ==================================================================
+   CONFIG : tous les chiffres du jeu sont ici
+   ================================================================== */
+const COMETS = false; // interrupteur : mettre true pour réactiver les comètes de glace
+const CONFIG = {
+  secPerDay: 30,          // secondes réelles pour 1 jour de jeu (le vrai jeu : 86400)
+  // carte
+  radius: 13, lifeFrom: 9, // la planète vivante est entre les anneaux 9 et 13
+  planetRing: 4, planetGap: 3, // jamais de planète avant l'anneau 4, ni à moins de 3 hexagones d'une autre
+  belts: 6, beltSize: [4, 8], counts: {gas:5, rock:7, wreck:5, storm:6, nest:4}, // par secteur
+  echoRange: 4,
+  // station
+  startEnergy: 160, startOre: 80, hull: 100, drain: 24, drainGrowth: 6,
+  // vaisseaux
+  launchCost: 4, refit: 3, rebuild: 40, load: 5, loadPlus: 2, // charge que porte un vaisseau
+  hazard: {belt:0.24, nest:0.12, storm:0.06}, stormDelay: 6, nestNoise: 25,
+  comet: {first:14, every:15, max:3, hours:2, crash:0.4, ice:15}, // comètes : arrivée, heures par hexagone, risque, énergie récoltée
+  // sondes : portée, chance de voir juste, chance de fausse alerte, largeur
+  rack: 3, reload: 10, probeCost: 6, probeNoise: 3, probeHours: 0.45,
+  probe: [{reach:7, hit:0.72, miss:0.24, wide:1}, {reach:10, hit:0.8, miss:0.17, wide:1}, {reach:13, hit:0.88, miss:0.1, wide:1.9}],
+  // données ramenées : elles paient les technologies
+  data: {hex:1, planet:5, wreck:4, belt:2, storm:2, nest:3},
+  // récolteurs, pillards
+  harvCost: 30, harvYield: {gas:20, rock:18, belt:12}, harvNoise: 3,
+  raidWarn: 14, raidDamage: 34, raidGrowth: 10, shieldCost: 25, shieldBlock: 0.8, repairCost: 20, repairHull: 15,
+  // équipe et liste de tâches
+  bearingCost: 12, bearingHours: 10, bearingWait: 72, bearingSure: 0.8,
+  taskEnergy: 5, taskMax: 3, mateTaskChance: 0.7,
+  points: {hex:1, planet:3, harvest:2, shield:2, task:1, list:3, life:15},
+  pixel: 1
+};
+const TECH = { // col et row : place dans l'arbre. needs : ce qu'il faut avant
+  tank1:{name:'Extended tanks', icon:'tank', col:1, row:1, cost:12, needs:[], t:'Ships can reach 8 hexes', part:1},
+  hull1:{name:'Deflectors', icon:'hull', col:1, row:2, cost:14, needs:[], t:'Crash risk almost halved', part:1},
+  eng1:{name:'Silent drive', icon:'engine', col:1, row:3, cost:10, needs:[], t:'A third of the launch noise', part:1},
+  sens1:{name:'Sharp sensors', icon:'bay', col:1, row:4, cost:12, needs:[], t:'Probes reach 10, ship scanner', part:1},
+  tank2:{name:'Long-range tanks', icon:'tank', col:2, row:1, cost:26, needs:['tank1'], t:'Ships can reach 11 hexes', part:1},
+  frames:{name:'Strong frames', icon:'load', col:2, row:2, cost:18, needs:['hull1'], t:'Every ship carries 2 more load', part:1},
+  eng2:{name:'Sprint drive', icon:'engine', col:2, row:3, cost:22, needs:['eng1'], t:'40% less travel time', part:1},
+  sens2:{name:'Wide sensors', icon:'bay', col:2, row:4, cost:26, needs:['sens1'], t:'Wide probes, data vault', part:1},
+  tank3:{name:'Deep-space tanks', icon:'tank', col:3, row:1, cost:46, needs:['tank2', 'frames'], t:'Ships can reach 14 hexes', part:1},
+  hull2:{name:'Shield ring', icon:'hull', col:3, row:2, cost:30, needs:['frames'], t:'Crash risk cut to a quarter', part:1},
+  ship3:{name:'Third ship', icon:'ship', col:3, row:3, cost:34, needs:['eng2'], t:'The Swift joins your hangar'}
+};
+const MODS = { // w : charge, ore : prix, tech : recherche requise
+  tank:{name:'Tanks', list:[{name:'Standard tank', range:5, w:0, ore:0, t:'Range 5'}, {name:'Extended tank', range:8, w:1, ore:15, tech:'tank1', t:'Range 8'}, {name:'Long-range tanks', range:11, w:2, ore:25, tech:'tank2', t:'Range 11'}, {name:'Deep-space tanks', range:14, w:3, ore:40, tech:'tank3', t:'Range 14'}]},
+  engine:{name:'Engine', list:[{name:'Standard engine', hours:1.5, noise:9, w:0, ore:0, t:'Average speed and noise'}, {name:'Silent drive', hours:1.5, noise:3, w:1, ore:15, tech:'eng1', t:'A third of the launch noise'}, {name:'Sprint drive', hours:0.9, noise:14, w:2, ore:25, tech:'eng2', t:'40% less travel time, but loud'}]},
+  hull:{name:'Hull', list:[{name:'Bare hull', armor:1, w:0, ore:0, t:'No protection'}, {name:'Deflector plates', armor:0.55, w:1, ore:20, tech:'hull1', t:'Crash risk almost halved'}, {name:'Shield ring', armor:0.25, w:3, ore:35, tech:'hull2', t:'Crash risk cut to a quarter'}]},
+  bay:{name:'Bay', list:[{name:'Empty bay', w:0, ore:0, t:'Nothing fitted'}, {name:'Grapple arms', claw:6, w:1, ore:10, t:'+6 ore for each asteroid zone or wreck it explores'}, {name:'Survey scanner', scan:1, w:1, ore:20, tech:'sens1', t:'Reads two hexes around the ship, with fewer errors'}, {name:'Data vault', vault:0.5, w:2, ore:30, tech:'sens2', t:'+50% data, and the data survives a crash'}]}
+};
+const PAINT = [['Butter', '#ffd35c'], ['Coral', '#ff6f59'], ['Ice', '#8fdcf5'], ['Pearl', '#f3f6f6'], ['Plum', '#8a5a9e'], ['Petrol', '#1f7f86']];
+
+/* ==================================================================
+   PLAYER : les commandants et la liste du joueur
+   ================================================================== */
+const CREW = [{name:'You', color:'#ffd35c'}, {name:'Mika', color:'#ff9fb8'}, {name:'Noa', color:'#8fdcf5'}];
+const SHIPS = ['Kestrel', 'Heron', 'Swift'];
+const TASKS0 = ['30 minutes of Godot', 'Answer two late emails', 'Walk for 20 minutes'];
+const loadTasks = () => { try { const a = JSON.parse(localStorage.getItem('longorbit.tasks')); if (Array.isArray(a) && a.length) return a.map(String); } catch(e){} return TASKS0; };
+const saveTasks = () => { try { localStorage.setItem('longorbit.tasks', JSON.stringify(S.todo.map(t => t.txt))); } catch(e){} };
+
+/* ==================================================================
+   MECHANICS : règles pures, sans affichage. Ce bloc pourrait tourner sur un serveur.
+   ================================================================== */
+const DIRS = [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+const KINDS = {
+  empty:{t:'Empty space', d:'Nothing here but a clear lane.'},
+  gas:{t:'Gas giant', d:'A harvester here makes energy.', res:'energy'},
+  rock:{t:'Rocky planet', d:'No air, plenty of metal. A harvester here makes ore.', res:'ore'},
+  belt:{t:'Asteroid zone', d:'Ships that cross it can crash. A harvester here makes a little ore.', res:'ore'},
+  wreck:{t:'Old wreck', d:'Already searched.'},
+  storm:{t:'Ion storm', d:'Slows ships down and can break them.'},
+  nest:{t:'Raider nest', d:'Crossing it is risky and very noisy.'},
+  life:{t:'Living planet', d:'Water, air, warmth. This is the one.'}
+};
+const NAMES = 'Orlo,Tamsin,Brack,Ume,Petra Low,Sill,Hadou,Corvane,Mirelle,Dunn,Ostrava,Kip,Yarrow,Lune Grise,Vesk,Ondine,Farrow,Quay,Isolde,Bramble,Toma,Ansel,Rue,Calder,Nivose,Pell,Sorrel,Auvry,Lomme,Brisk,Verdun,Hollis,Cendre,Maro,Tilde,Osk'.split(',');
+const pos = c => [Math.sqrt(3) * (c.q + c.r / 2), 1.5 * c.r]; // hexagone vers plan
+let S, MID = [0, 0, 0], DOCK = [0, 0, 0], NEAR = [], LANES = []; // S : tout l'état, en JSON simple
+
+function rnd(){ S.rng = (S.rng + 0x6D2B79F5) | 0; let t = Math.imul(S.rng ^ S.rng >>> 15, 1 | S.rng); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const pick = a => a[Math.floor(rnd() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const dist = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+const isPlanet = k => k === 'gas' || k === 'rock' || k === 'life';
+const day = () => Math.floor(S.t / 24) + 1, has = k => !!S.tech[k], maxLoad = () => CONFIG.load + (has('frames') ? CONFIG.loadPlus : 0);
+const load = mods => Object.keys(MODS).reduce((a, k) => a + MODS[k].list[mods[k]].w, 0);
+function spec(s, mods){ // les qualités d'un vaisseau viennent de ses modules
+  if (s.by) return {range:Math.min(13, 4 + Math.floor(day() / 2)), hours:1.5, noise:2, armor:0.3}; mods ??= s.mods;
+  return Object.assign({}, ...Object.keys(MODS).map(k => MODS[k].list[mods[k]]));
+}
+const say = t => { S.log.push(t); if (S.log.length > 30) S.log.shift(); }, point = (by, k) => { S.score[by] += CONFIG.points[k]; };
+function begin(){ if (!S.begun) { S.begun = true; if (!S.speed) S.speed = 1; } }
+function geometry(){ // tables calculées depuis la carte : voisins, axe et quai de chaque secteur
+  const key = {}; S.cells.forEach(c => key[c.q + ',' + c.r] = c.id); NEAR = S.cells.map(c => DIRS.map(([q, r]) => key[(c.q + q) + ',' + (c.r + r)]).filter(i => i !== undefined));
+  LANES = []; S.cells.filter(c => c.ring === CONFIG.radius).forEach(c => DIRS.forEach(([q, r]) => { const p = []; for (let k = 0, id; (id = key[(c.q + q * k) + ',' + (c.r + r * k)]) !== undefined; k++) p.push(id); if (p.length > 9 && p.every(i => S.cells[i].ring > 3) && p.filter(i => S.cells[i].by === 0 && S.cells[i].ring < 9).length > 3) LANES.push(p); })); // trajets possibles des comètes : des lignes droites
+  MID = [0, 1, 2].map(i => { let x = 0, z = 0; S.cells.forEach(c => { if (c.by === i) { const p = pos(c); x += p[0]; z += p[1]; } }); return Math.atan2(z, x); });
+  DOCK = MID.map((a, i) => S.cells.filter(c => c.ring === 2 && c.by === i).map(c => { const p = pos(c); return [p[0] * Math.cos(a) + p[1] * Math.sin(a), c.id]; }).sort((a, b) => b[0] - a[0])[0][1]);
+}
+const newShip = (by, i) => ({id:S.ships.length, by, name:by ? CREW[by].name + ' ' + (i + 1) : SHIPS[i], st:'dock', pos:DOCK[by], route:[], leg:0, dur:1, ask:null, fuel:0, data:0, target:null, home:false, ok:{}, ready:0, mods:{tank:0, engine:0, hull:0, bay:0}, own:{}, paint:0});
+function newGame(seed){
+  const old = S;
+  S = {rng: seed ?? (Math.random() * 2**31 | 0), t:0, speed:0, begun:false, over:null, energy:CONFIG.startEnergy, ore:CONFIG.startOre, data:0, hull:CONFIG.hull, score:[0, 0, 0], noise:0, raid:null, raids:0,
+    cells:[], ships:[], comets:[], nextComet:CONFIG.comet.first, probes:[], rack:CONFIG.rack, reload:0, tech:{}, clues:[], log:[], sel:null, reveal:false, ver:0, wsum:1, goal:null, prog:{}, fresh:false, tip:0, paid:0, boost:false, boosted:false,
+    todo:(old ? old.todo.map(t => t.txt) : loadTasks()).map(txt => ({txt, done:false})), mates:[1, 2].map(i => ({i, next:2 + i * 4, done:0, taskAt:[], bear:0, due:null}))};
+  for (let n = 2; n <= CONFIG.radius; n++) { let q = DIRS[4][0] * n, r = DIRS[4][1] * n, i = 0; // anneaux, 2 côtés sur 6 par commandant
+    for (let s = 0; s < 6; s++) for (let k = 0; k < n; k++) { S.cells.push({id:S.cells.length, q, r, ring:n, by:Math.floor(i / (2 * n)), kind:'empty', vis:0, w:0, harv:false, name:''}); q += DIRS[s][0]; r += DIRS[s][1]; i++; } }
+  geometry(); const names = shuffle([...NAMES]);
+  for (let b = 0; b < 3; b++) {
+    const mine = S.cells.filter(c => c.by === b), free = f => shuffle(mine.filter(c => c.kind === 'empty' && c.id !== DOCK[b] && f(c)));
+    const planets = () => S.cells.filter(c => isPlanet(c.kind)), roomy = c => c.ring >= CONFIG.planetRing && planets().every(p => dist(p, c) >= CONFIG.planetGap);
+    if (b === 0) free(c => c.ring >= CONFIG.lifeFrom)[0].kind = 'life'; // version solo : toujours dans ton secteur
+    const g0 = free(c => c.ring === CONFIG.planetRing && roomy(c))[0], a0 = free(c => c.ring === 3 && dist(c, S.cells[DOCK[b]]) > 1 && dist(c, g0) > 1)[0]; g0.kind = 'gas'; a0.kind = 'belt'; g0.vis = a0.vis = 2; // deux sites connus dès le départ
+    for (const k of ['gas', 'rock']) for (let i = 0; i < CONFIG.counts[k]; i++) { const c = free(roomy)[0]; if (c) c.kind = k; } // une planète qui ne trouve pas de place n'est pas créée
+    for (let k = 0; k < CONFIG.belts; k++) { // zones d'astéroïdes : des amas qui barrent la route
+      let c = free(c => c.ring >= 4 + k)[0], n = CONFIG.beltSize[0] + Math.floor(rnd() * (CONFIG.beltSize[1] - CONFIG.beltSize[0] + 1));
+      while (c && n-- > 0) { c.kind = 'belt'; const o = NEAR[c.id].map(i => S.cells[i]).filter(x => x.by === b && x.kind === 'empty' && x.ring > 3); c = o.sort((x, y) => Math.abs(x.ring - c.ring) - Math.abs(y.ring - c.ring) + (rnd() - 0.5))[0]; }
+    }
+    for (const k of ['wreck', 'storm', 'nest']) free(c => c.ring > 3).slice(0, CONFIG.counts[k]).forEach(c => c.kind = k);
+    for (let i = 0; i < 2; i++) S.ships.push(newShip(b, i));
+  }
+  S.cells.forEach(c => { if (c.kind === 'gas' || c.kind === 'rock') c.name = names.pop() || 'Unnamed'; if (c.ring === 2) c.vis = 2; else if (c.ring === 3 && !c.vis) c.vis = 1; if (c.by === 0 && c.ring >= CONFIG.lifeFrom) c.w = 1; });
+  weigh(); S.mates.forEach(planMate); clue(null, 'The telescope found signs of life far out in your sector, somewhere in rings 9 to 13.');
+  say('Captain, drag a probe onto the map to choose its direction.');
+}
+function planMate(m){ m.done = 0; m.taskAt = []; const d0 = Math.floor(S.t / 24) * 24; for (let i = 0; i < 3; i++) if (rnd() < CONFIG.mateTaskChance) m.taskAt.push(d0 + 3 + rnd() * 20); m.taskAt.sort((a, b) => a - b); }
+const tip = (n, txt) => { if (S.tip < n) { S.tip = n; say(txt); } };
+const clue = (by, txt) => S.clues.push({by, txt, d:day()});
+
+/* --- probabilités : chaque hexagone a un poids, sa chance est poids / total --- */
+function weigh(){ S.wsum = S.cells.reduce((a, c) => a + c.w, 0) || 1; S.ver++; }
+const prob = c => c.w / S.wsum;
+const best = () => S.cells.reduce((a, c) => c.w > a.w ? c : a, S.cells[0]);
+function sense(c, p){ // un capteur lit un hexagone. Règle de Bayes : lecture chaude ou froide
+  if (c.vis === 0) c.vis = 1; if (c.w > 0 && CONFIG.hazard[c.kind]) c.w = 0; if (!p || c.w <= 0 || c.vis === 2) return false; // un danger visible exclut la planète
+  const warm = rnd() < (c.kind === 'life' ? p.hit : p.miss); c.w *= warm ? p.hit / p.miss : (1 - p.hit) / (1 - p.miss); return warm;
+}
+
+/* --- sondes : rapides, en ligne droite --- */
+const probeSpec = () => CONFIG.probe[has('sens1') + has('sens2')];
+function probeHits(ang){ const p = probeSpec(), out = [], cx = Math.cos(ang), cz = Math.sin(ang), s3 = Math.sqrt(3); S.cells.forEach(c => { const [x, z] = pos(c), al = (x * cx + z * cz) / s3 - 2, pe = Math.abs(x * cz - z * cx) / s3; if (c.by === 0 && al > 0 && al <= p.reach && pe <= p.wide * 0.86) out.push([c.id, al * CONFIG.probeHours]); }); return out.sort((a, b) => a[1] - b[1]); }
+function fire(ang){
+  if (S.over || S.rack < 1 || S.energy < CONFIG.probeCost) return false; if (S.rack === CONFIG.rack) S.reload = S.t + CONFIG.reload;
+  S.rack--; S.energy -= CONFIG.probeCost; addNoise(CONFIG.probeNoise); S.probes.push({ang, start:S.t, end:S.t + probeSpec().reach * CONFIG.probeHours, hits:probeHits(ang), warm:0}); return true;
+}
+function flyProbes(){
+  let ch = false; for (const p of S.probes) while (p.hits.length && S.t >= p.start + p.hits[0][1]) { if (sense(S.cells[p.hits.shift()[0]], probeSpec())) p.warm++; ch = true; } if (ch) weigh();
+  S.probes = S.probes.filter(p => { if (S.t < p.end) return true; const b = best(); say(`Probe finished: ${p.warm || 'no'} warm reading${p.warm === 1 ? '' : 's'}. Best chance is now ${pct(prob(b))} in ring ${b.ring}.`); tip(1, `Probe finished. Percentages show the chance of life. Now tap a hex inside the white range line to send a ship.`); return false; });
+  if (S.rack < CONFIG.rack && S.t >= S.reload) { S.rack++; S.reload = S.t + CONFIG.reload; }
+}
+const pct = p => p >= 0.095 ? Math.round(p * 100) + '%' : p <= 0 ? '0%' : p < 0.001 ? 'under 0.1%' : (p * 100).toFixed(1) + '%';
+
+/* --- comètes : elles avancent d'un hexagone toutes les 2 h, leur nuage de glace couvre aussi les 6 voisins --- */
+function meets(id, t1, t2){ for (const k of S.comets) { const z = k.zone[id]; if (z && t1 < k.t0 + (z[1] + 1) * k.h && t2 > k.t0 + z[0] * k.h) return {k, clear:k.t0 + (z[1] + 1) * k.h}; } return null; } // une comète croise-t-elle cet hexagone entre t1 et t2 ?
+function flyComets(){
+  if (S.t >= S.nextComet) { S.nextComet = S.t + CONFIG.comet.every * (0.75 + rnd() * 0.6); if (COMETS && S.comets.length < CONFIG.comet.max && LANES.length) { const path = pick(LANES), zone = {}; path.forEach((id, i) => [id, ...NEAR[id]].forEach(n => { const z = zone[n] ??= [i, i]; z[1] = i; })); S.comets.push({id:Math.round(S.t * 10), path, zone, t0:S.t, h:CONFIG.comet.hours, at:-1}); say('Ice comet in your sector. The hours on its path show when it arrives.'); } }
+  let ch = false; for (const k of S.comets) { const i = Math.floor((S.t - k.t0) / k.h); while (k.at < i && k.at < k.path.length - 1) { const c = S.cells[k.path[++k.at]]; if (c.by === 0 && !c.vis) { sense(c, null); ch = true; } } } if (ch) weigh();
+  S.comets = S.comets.filter(k => S.t < k.t0 + (k.path.length + 1) * k.h);
+}
+
+/* --- routes : plus court chemin (Dijkstra). « safe » évite les dangers connus --- */
+function path(from, to, by, safe, tm){ // tm : heure de départ et heures par hexagone, pour éviter aussi les comètes
+  if (from === to) return []; const n = S.cells.length, D = new Float64Array(n).fill(1e9), P = new Int32Array(n).fill(-1), N = new Int32Array(n), open = [from], [ax, az] = pos(S.cells[from]), [bx, bz] = pos(S.cells[to]), L = Math.hypot(bx - ax, bz - az) || 1; D[from] = 0;
+  while (open.length) { let k = 0; for (let i = 1; i < open.length; i++) if (D[open[i]] < D[open[k]]) k = i; const u = open.splice(k, 1)[0]; if (u === to) break;
+    for (const v of NEAR[u]) { const c = S.cells[v]; if (c.by !== by) continue; const [x, z] = pos(c), off = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / L, w = 1 + off * 0.01 + (safe && c.vis && CONFIG.hazard[c.kind] && v !== to ? 9 : 0) + (safe && tm && S.comets.length && meets(v, tm.at + (N[u] + 1) * tm.h, tm.at + (N[u] + 2) * tm.h) ? 9 : 0); if (D[u] + w < D[v] - 1e-9) { if (D[v] === 1e9) open.push(v); D[v] = D[u] + w; P[v] = u; N[v] = N[u] + 1; } } }
+  if (P[to] < 0) return null; const r = []; for (let i = to; i !== from; i = P[i]) r.unshift(i); return r;
+}
+const danger = c => c.vis && CONFIG.hazard[c.kind] ? CONFIG.hazard[c.kind] : 0;
+const crash = (ids, arm) => 1 - ids.reduce((a, i) => a * (1 - danger(S.cells[i]) * arm), 1);
+const moving = s => s.st === 'out' && !s.ask && s.route.length > 0, free = s => s.st === 'dock' && S.t >= s.ready;
+function homeWay(from, by, fuel, tm){ const a = path(from, DOCK[by], by, true, tm) || []; return a.length <= fuel ? a : path(from, DOCK[by], by, false) || []; }
+function plan(s, to, safe){ // ce que coûte un ordre, aller et retour compris
+  const from = s.st === 'dock' ? DOCK[s.by] : moving(s) ? s.route[0] : s.pos, sp = spec(s), fuel = s.st === 'dock' ? 2 * sp.range : s.fuel - (moving(s) ? 1 : 0), tm = {at:moving(s) ? s.leg + s.dur : S.t, h:sp.hours}, out = path(from, to, s.by, safe, tm); if (!out) return null;
+  const back = homeWay(to, s.by, fuel - out.length, {at:tm.at + out.length * tm.h, h:tm.h}), hits = s.by ? [] : out.concat(back).map((id, i) => [id, meets(id, tm.at + (i + 1) * tm.h, tm.at + (i + 2) * tm.h)]).filter(x => x[1]), len = out.length + back.length, energy = s.st === 'dock' ? CONFIG.launchCost + out.length : 0;
+  return {out, back, len, fuel, energy, hours:len * sp.hours, risk:1 - (1 - crash(out.concat(back), sp.armor)) * (1 - CONFIG.comet.crash * sp.armor) ** hits.length, hits, unknown:out.filter(i => !S.cells[i].vis).length, far:len > fuel};
+}
+function send(s, to, safe){
+  const p = plan(s, to, safe); if (S.over || !p || p.far || s.st === 'lost' || S.energy < p.energy || (s.st === 'dock' && !free(s)) || S.cells[to].by !== s.by) return false;
+  const go = moving(s); S.energy -= s.by ? 0 : p.energy;
+  if (s.st === 'dock') { Object.assign(s, {st:'out', pos:DOCK[s.by], fuel:2 * spec(s).range, data:0, leg:S.t, ok:{}}); addNoise(spec(s).noise); }
+  s.route = (go ? [s.route[0]] : []).concat(p.out); s.target = to; s.home = false; s.ask = null; p.out.concat(p.back).forEach(i => { if (danger(S.cells[i])) s.ok[i] = 1; }); p.hits.forEach(([id, x]) => s.ok['c' + x.k.id + '_' + id] = 1);
+  if (!go) { s.leg = S.t; depart(s); } return true;
+}
+function recall(s){ if (s.st !== 'out' || s.home) return false; const go = moving(s), from = go ? s.route[0] : s.pos; s.home = true; s.route = (go ? [s.route[0]] : []).concat(homeWay(from, s.by, s.fuel - (go ? 1 : 0))); s.ask = null; if (!go) { s.leg = S.t; depart(s); } return true; }
+function depart(s){ // avant chaque hexagone : danger non prévu ? le vaisseau s'arrête et demande
+  if (!s.route.length) { if (!s.home) { s.home = true; s.route = homeWay(s.pos, s.by, s.fuel, {at:s.leg, h:spec(s).hours}); } if (!s.route.length) return arriveHome(s); }
+  const n = S.cells[s.route[0]]; s.dur = spec(s).hours;
+  if (danger(n) && !s.ok[n.id]) { if (s.by) { const w = path(s.pos, s.home ? DOCK[s.by] : s.target, s.by, true); if (w && w.length + (s.home ? 0 : dist(S.cells[s.target], S.cells[DOCK[s.by]])) <= s.fuel) s.route = w; s.ok[s.route[0]] = 1; } else { s.ask = {type:'danger', cell:n.id}; if (S.speed > 1) S.speed = 1; } }
+  if (s.by || s.ask) return; const x = meets(n.id, s.leg + s.dur, s.leg + 2 * s.dur); if (x && !s.ok['c' + x.k.id + '_' + n.id]) { s.ask = {type:'comet', cell:n.id, comet:x.k.id, clear:x.clear}; if (S.speed > 1) S.speed = 1; }
+}
+function options(s){ // les réponses possibles à une question du vaisseau
+  if (!s.ask) return []; if (s.ask.type === 'wreck') return [['ore', 'Take the metal, +30 ore'], ['log', 'Read the flight log, rule out a ring']];
+  const n = S.cells[s.ask.cell], sp = spec(s), ice = s.ask.type === 'comet', tm = {at:S.t, h:sp.hours}, o = [], late = ice ? Math.max(0.5, s.ask.clear - S.t - sp.hours) : 0; if (ice && !meets(s.pos, S.t, S.t + late)) o.push(['wait', `Wait ${Math.ceil(late)} h for it to pass`]); o.push(['push', ice ? `Fly through the ice, ${Math.round(CONFIG.comet.crash * sp.armor * 100)}% crash risk, +${CONFIG.comet.ice} energy` : `Push through, ${Math.round(danger(n) * sp.armor * 100)}% crash risk`]); const to = s.home ? DOCK[0] : s.target, w = path(s.pos, to, 0, true, tm), back = s.home ? 0 : homeWay(to, 0, 99).length;
+  if (w && w.length && !danger(S.cells[w[0]]) && !meets(w[0], S.t + sp.hours, S.t + 2 * sp.hours) && w.length + back <= s.fuel) o.push(['around', `Go around, ${w.length > s.route.length ? '+' + +((w.length - s.route.length) * spec(s).hours).toFixed(1) + ' h' : 'no delay'}`]); if (!s.home) o.push(['home', `Come home with ${s.data} data`]); return o;
+}
+function answer(s, k){
+  if (!s.ask) return; const a = s.ask; s.ask = null; s.leg = S.t;
+  const tm = {at:S.t, h:spec(s).hours}; if (k === 'push') s.ok[a.type === 'comet' ? 'c' + a.comet + '_' + a.cell : a.cell] = 1; if (k === 'wait') s.leg = Math.max(S.t, a.clear - tm.h + 0.01); if (k === 'around') s.route = path(s.pos, s.home ? DOCK[0] : s.target, 0, true, tm); if (k === 'home') { s.home = true; s.route = homeWay(s.pos, 0, s.fuel, tm); }
+  if (k === 'ore') { S.ore += 30; say(`${s.name} loaded 30 ore from the wreck.`); }
+  if (k === 'log') { const life = S.cells.find(c => c.kind === 'life'), rings = [...new Set(S.cells.filter(c => c.w > 0 && c.ring !== life.ring).map(c => c.ring))]; if (rings.length) { const n = pick(rings); S.cells.forEach(c => { if (c.ring === n) c.w = 0; }); weigh(); const t = `Ring ${n} has no living planet, says an old flight log.`; clue(0, t); say(t); } else say('The flight log had nothing new.'); }
+  depart(s);
+}
+function enter(s, c){ // le vaisseau arrive dans un hexagone
+  s.pos = c.id; s.fuel--; const h = CONFIG.hazard[c.kind];
+  const sp = spec(s);
+  if (h && rnd() < h * sp.armor) { const kept = sp.vault ? s.data : 0; if (!s.by) { S.data += kept; pour(); } s.st = 'lost'; s.route = []; s.ask = null; if (s.by) s.ready = S.t + 30; else say(`${s.name} crashed in ring ${c.ring}. ${kept ? 'The vault saved ' + kept + ' data.' : s.data ? s.data + ' data lost with it.' : 'You can rebuild it with ore.'}`); if (!s.by) S.boom = (S.boom || 0) + 1; return; }
+  const x = s.by ? null : meets(c.id, s.leg, s.leg + sp.hours);
+  if (x && s.ok['c' + x.k.id + '_' + c.id]) { // jamais touché sans avoir accepté le risque
+    if (rnd() < CONFIG.comet.crash * sp.armor) { const kept = sp.vault ? s.data : 0; S.data += kept; if (kept) pour(); s.st = 'lost'; s.route = []; say(`${s.name} was hit by the comet. ${kept ? 'The vault saved ' + kept + ' data.' : s.data ? s.data + ' data lost with it.' : 'You can rebuild it with ore.'}`); S.boom = (S.boom || 0) + 1; return; } S.energy += CONFIG.comet.ice; say(`${s.name} flew through the comet and collected ice: +${CONFIG.comet.ice} energy.`); }
+  if (c.kind === 'storm') s.leg += CONFIG.stormDelay; if (c.kind === 'nest' && !s.by) { addNoise(CONFIG.nestNoise); say(`${s.name} woke a raider nest. Noise +${CONFIG.nestNoise}.`); }
+  if (c.vis < 2) { c.vis = 2; const gain = c.kind === 'gas' || c.kind === 'rock' ? CONFIG.data.planet : CONFIG.data[c.kind] || CONFIG.data.hex; s.data += gain; point(s.by, c.name ? 'planet' : 'hex');
+    if (sp.claw && (c.kind === 'belt' || c.kind === 'wreck')) S.ore += sp.claw;
+    if (c.kind === 'life') { point(s.by, 'life'); S.over = {won:true, by:s.by, ship:s.name}; return; }
+    c.w = 0; const life = S.cells.find(x => x.kind === 'life');
+    if (c.name) S.cells.forEach(x => { if (dist(x, c) < CONFIG.planetGap) x.w = 0; }); // deux planètes ne sont jamais voisines
+    if (c.name && !s.by) { const close = dist(c, life) <= CONFIG.echoRange; S.cells.forEach(x => { if (dist(x, c) <= CONFIG.echoRange !== close) x.w = 0; }); const t = `The living planet is ${close ? 'within' : 'more than'} ${CONFIG.echoRange} hexes ${close ? 'of' : 'from'} ${c.name}.`; clue(0, t); say(`${s.name} surveyed ${c.name}, +${gain} data. ${t}`); }
+    if (c.kind === 'wreck' && !s.by) s.ask = {type:'wreck', cell:c.id}; }
+  const p = s.by ? null : sp.scan ? CONFIG.probe[2] : probeSpec(); (sp.scan ? S.cells.filter(x => x.by === c.by && x !== c && dist(x, c) <= 2) : NEAR[c.id].map(i => S.cells[i])).forEach(x => sense(x, p)); weigh();
+}
+function arriveHome(s){ s.st = 'dock'; s.pos = DOCK[s.by]; s.route = []; s.ready = S.t + CONFIG.refit; if (!s.by) { s.data = Math.round(s.data * (1 + (spec(s).vault || 0))); S.data += s.data; say(s.data ? `${s.name} is home with ${s.data} data.` : `${s.name} is home, with nothing new.`); if (s.data) { if (!S.goal) tip(3, `${s.name} is home with ${s.data} data. Open Tech and choose what to research.`); pour(); } } s.data = 0; }
+function flyShips(){ for (const s of S.ships) { let g = 0; while (s.st === 'out' && !s.ask && !S.over && S.t >= s.leg + s.dur && g++ < 60) { s.leg += s.dur; enter(s, S.cells[s.route.shift()]); if (s.st === 'out' && !s.ask && !S.over) depart(s); } if (S.over) return; if (s.by && s.st === 'lost' && S.t > s.ready) s.st = 'dock'; } }
+function rebuild(s){ if (S.over || s.st !== 'lost' || S.ore < CONFIG.rebuild) return false; S.ore -= CONFIG.rebuild; s.st = 'dock'; s.pos = DOCK[0]; s.ready = S.t + 12; say(`${s.name} is being rebuilt, ready in 12 h.`); return true; }
+
+/* --- technologies --- */
+function queue(id){ const out = [], add = k => { if (has(k) || out.includes(k)) return; TECH[k].needs.forEach(add); out.push(k); }; if (id) add(id); return out; } // tout ce qu'il faut chercher, dans l'ordre
+function aim(id){ if (S.over || has(id)) return false; S.goal = id; pour(); return true; }
+function pour(){ // les données ramenées avancent la recherche en cours
+  while (S.goal) { const k = queue(S.goal)[0], n = Math.min(S.data, TECH[k].cost - (S.prog[k] || 0)); S.prog[k] = (S.prog[k] || 0) + n; S.data -= n; if (S.prog[k] < TECH[k].cost) return; S.tech[k] = 1; S.ver++; if (k === S.goal) S.goal = null; if (k === 'ship3') S.ships.push(newShip(0, 2)); if (TECH[k].part) S.fresh = true; say(`${TECH[k].name} researched.${TECH[k].part ? ' Go to the Garage to fit it.' : ' ' + TECH[k].t + '.'}`); }
+}
+/* --- garage : changer un module sur un vaisseau à quai --- */
+function fitState(s, k, i){ const x = MODS[k].list[i], own = !x.ore || s.own[k + i]; if (s.mods[k] === i) return 'on'; if (x.tech && !has(x.tech)) return 'locked'; if (load({...s.mods, [k]:i}) > maxLoad()) return 'heavy'; if (s.st !== 'dock') return 'away'; return own ? 'own' : S.ore < x.ore ? 'poor' : 'buy'; }
+function install(s, k, i){ const st = fitState(s, k, i); if (S.over || (st !== 'own' && st !== 'buy')) return false; if (st === 'buy') S.ore -= MODS[k].list[i].ore; s.own[k + i] = 1; s.mods[k] = i; S.ver++; return true; }
+/* --- récolteurs --- */
+function harvest(c, by = 0){ if (S.over || c.vis < 2 || c.harv || !KINDS[c.kind].res || S.ore < CONFIG.harvCost) return false; S.ore -= CONFIG.harvCost; c.harv = true; point(by, 'harvest'); say(`${by ? CREW[by].name + '’s harvester is' : 'Harvester'} running. +${CONFIG.harvYield[c.kind]} ${KINDS[c.kind].res} a day.`); return true; }
+function rates(){ let energy = -(CONFIG.drain + CONFIG.drainGrowth * (day() - 1)), ore = 0, n = 0; for (const c of S.cells) if (c.harv) { n++; if (KINDS[c.kind].res === 'energy') energy += CONFIG.harvYield[c.kind]; else ore += CONFIG.harvYield[c.kind]; } return {energy, ore, noise:n * CONFIG.harvNoise}; }
+/* --- bruit et pillards --- */
+function addNoise(n){ S.noise += n; if (S.noise >= 100 && !S.raid) { S.noise = 20; S.raids++; S.raid = {start:S.t, at:S.t + CONFIG.raidWarn, dmg:CONFIG.raidDamage + CONFIG.raidGrowth * (S.raids - 1), shield:false, ang:(rnd() - 0.5) * 0.9}; if (S.speed > 1) S.speed = 1; say('Raiders heard us and are on their way.'); } S.noise = Math.min(S.noise, 100); }
+function shield(){ if (!S.raid || S.raid.shield || S.energy < CONFIG.shieldCost) return false; S.energy -= CONFIG.shieldCost; S.raid.shield = true; point(0, 'shield'); say('Shields are up.'); return true; }
+function hit(){ const r = S.raid, dmg = Math.round(r.dmg * (r.shield ? 1 - CONFIG.shieldBlock : 1)), h = S.cells.filter(c => c.harv); S.raid = null; S.hull = Math.max(0, S.hull - dmg); let lost = ''; if (!r.shield && h.length) { pick(h).harv = false; lost = ' They also wrecked a harvester.'; } say(`The raid cost ${dmg} hull.${lost}`); if (S.hull <= 0) S.over = {won:false, why:'raid'}; }
+function repair(){ if (S.over || S.ore < CONFIG.repairCost || S.hull >= CONFIG.hull) return false; S.ore -= CONFIG.repairCost; S.hull = Math.min(CONFIG.hull, S.hull + CONFIG.repairHull); say(`Hull repaired to ${S.hull}.`); return true; }
+/* --- liste de tâches --- */
+function tick(i, on){ S.todo[i].done = on; const done = S.todo.filter(t => t.done).length; if (S.over) return; if (on && done > S.paid && S.paid < CONFIG.taskMax) { S.paid++; point(0, 'task'); S.energy += CONFIG.taskEnergy; say(`You finished a task. Station +${CONFIG.taskEnergy} energy.`); } if (!S.boosted) S.boost = done === S.todo.length && done >= CONFIG.taskMax; }
+function boost(k){ if (!S.boost || S.over) return; S.boost = false; S.boosted = true; point(0, 'list'); if (k === 'data') { S.data += 8; say('The lab got 8 data.'); pour(); } if (k === 'probe') { S.rack = CONFIG.rack; say('The probe rack is full.'); } if (k === 'hush') { S.noise = Math.max(0, S.noise - 30); say('Running silent. Noise −30.'); } }
+/* --- coéquipiers simulés --- */
+function askBearing(m){ if (S.over || m.due || S.t < m.bear || S.energy < CONFIG.bearingCost) return false; S.energy -= CONFIG.bearingCost; m.due = S.t + CONFIG.bearingHours; m.bear = S.t + CONFIG.bearingWait; say(`${CREW[m.i].name} is pointing a telescope at your sector.`); return true; }
+function bearing(m){ // un relevé coupe la zone probable en deux, avec 80 % de confiance
+  m.due = null; const life = S.cells.find(c => c.kind === 'life'), side = m.i === 1, val = c => { if (!side) return c.ring; const [x, z] = pos(c); return Math.atan2(Math.sin(Math.atan2(z, x) - MID[0]), Math.cos(Math.atan2(z, x) - MID[0])); }, L = S.cells.filter(c => c.w > 0).sort((a, b) => val(a) - val(b)); let a = 0, cut = 0; for (const c of L) { a += c.w; if (a >= S.wsum / 2) { cut = val(c); break; } }
+  const high = val(life) > cut, right = rnd() < CONFIG.bearingSure ? high : !high, p = CONFIG.bearingSure; L.forEach(c => c.w *= val(c) > cut === right ? p : 1 - p); weigh();
+  const t = side ? `The planet is probably on the ${right ? 'right' : 'left'} side of your best guess.` : `The planet is probably ${right ? 'beyond ring ' + cut : 'in ring ' + cut + ' or closer'}.`; clue(m.i, t + ' (80% sure)'); say(`${CREW[m.i].name}: ${t}`);
+}
+function mateTurn(m){
+  if (m.taskAt.length && S.t >= m.taskAt[0]) { m.taskAt.shift(); m.done++; point(m.i, 'task'); S.energy += CONFIG.taskEnergy; if (m.done === 3) { point(m.i, 'list'); S.noise = Math.max(0, S.noise - 10); say(`${CREW[m.i].name} finished a whole real-life list. Noise −10.`); } }
+  if (m.due && S.t >= m.due) bearing(m);
+  if (S.ore >= 110) { const h = S.cells.find(c => c.by === m.i && c.vis === 2 && !c.harv && KINDS[c.kind].res); if (h) harvest(h, m.i); }
+  if (S.t >= m.next) { m.next = S.t + 7 + rnd() * 9; const s = S.ships.find(s => s.by === m.i && free(s)), l = S.cells.filter(c => c.by === m.i && c.vis < 2 && !danger(c) && dist(c, S.cells[DOCK[m.i]]) <= spec({by:m.i}).range - 1); if (s && l.length) send(s, pick(l).id, true); }
+}
+/* --- avancer le temps de h heures --- */
+function step(h){
+  if (S.over) return; const d0 = day(); S.t += h; const r = rates(); S.energy += r.energy * h / 24; S.ore += r.ore * h / 24; addNoise(r.noise * h / 24);
+  flyComets(); flyProbes(); flyShips(); if (S.over) return; S.mates.forEach(mateTurn); if (S.raid && S.t >= S.raid.at) hit();
+  if (day() !== d0) { S.todo.forEach(t => t.done = false); S.paid = 0; S.boost = S.boosted = false; S.mates.forEach(planMate); }
+  if (S.energy <= 0 && !S.over) { S.energy = 0; S.over = {won:false, why:'energy'}; }
+}
+
+/* ==================================================================
+   WORLD : la vue depuis le cockpit. Elle lit S, elle ne le modifie jamais.
+   ================================================================== */
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, $ = id => document.getElementById(id), view = $('view');
+const T = window.THREE, W = {};
+const V = {az:0, goAz:null, fwd:9, zoom:1, over:0, goOver:0, follow:null, x:0, z:0, d:20, p:0.8, mx:0, my:0, px:0, py:0, shake:0}; // le regard du capitaine
+function canvasTex(w, h, draw){ const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.anisotropy = 4; return t; }
+const glowTex = () => W.glow ??= canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#ffffffff'); r.addColorStop(0.25, '#ffffff88'); r.addColorStop(1, '#ffffff00'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+const glow = (color, size, o = 1) => { const s = new T.Sprite(new T.SpriteMaterial({map:glowTex(), color, transparent:true, opacity:o, blending:T.AdditiveBlending, depthWrite:false})); s.scale.setScalar(size); return s; };
+const M = (color, o) => new T.MeshStandardMaterial({color, roughness:0.55, metalness:0.1, ...o}), B = (color, o) => new T.MeshBasicMaterial({color, ...o});
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o; };
+function buildWorld(){
+  W.r = new T.WebGLRenderer({canvas:view, antialias:true}); W.scene = new T.Scene(); W.cam = new T.PerspectiveCamera(46, 1, 0.1, 420);
+  for (const k of ['models', 'ships', 'raid', 'aim', 'plan', 'probes', 'labels', 'reach']) W.scene.add(W[k] = new T.Group());
+  V.az = MID[0];
+  W.scene.add(new T.AmbientLight('#9fc9cc', 0.4)); const sun = new T.DirectionalLight('#ffe9d2', 0.88), a = MID[0]; sun.position.set(Math.sin(a) - Math.cos(a) * 0.45, 0.85, -Math.cos(a) - Math.sin(a) * 0.45); W.scene.add(sun); /* soleil lointain, à gauche */ W.key = new T.DirectionalLight('#ffffff', 0.12); W.scene.add(W.key);
+  // fond : nébuleuses douces et étoiles, tirées d'une suite fixe
+  let k = 7; const R = () => (k = k * 16807 % 2147483647) / 2147483647;
+  const sky = canvasTex(2048, 1024, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#021014'); l.addColorStop(0.5, '#04222a'); l.addColorStop(1, '#021014'); g.fillStyle = l; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) { const x = R() * w, y = h * (0.35 + R() * 0.6), r = 90 + R() * 240, c = ['#1f7f86', '#0f5a63', '#c96a5c', '#125c66'][i % 4]; for (const dx of [-w, 0, w]) { const q = g.createRadialGradient(x + dx, y, 0, x + dx, y, r); q.addColorStop(0, c + (i % 4 === 2 ? '1f' : '1c')); q.addColorStop(1, c + '00'); g.fillStyle = q; g.fillRect(x + dx - r, y - r, r * 2, r * 2); } }
+  });
+  W.sky = mesh(new T.SphereGeometry(200, 40, 24), B('#ffffff', {map:sky, side:T.BackSide, depthWrite:false})); W.scene.add(W.sky);
+  for (const [n, size, col] of [[1500, 1.3, '#a9d6d6'], [260, 2.4, '#fff1e6']]) { const p = []; for (let i = 0; i < n; i++) { const u = R() * 6.2832, y = R() * 2 - 1, q = Math.sqrt(1 - y * y); p.push(Math.cos(u) * q * 180, y * 180, Math.sin(u) * q * 180); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); W.sky.add(new T.Points(g, new T.PointsMaterial({color:col, size:size * Math.min(2, devicePixelRatio || 1), sizeAttenuation:false}))); }
+  buildTiles(); buildStation();
+}
+function buildTiles(){ // carte holographique : une plaque et un contour par hexagone
+  const add = {transparent:true, blending:T.AdditiveBlending, depthWrite:false}, n = S.cells.length, m = new T.Matrix4();
+  const plate = new T.CircleGeometry(0.93, 6, Math.PI / 6), edge = new T.RingGeometry(0.89, 0.94, 6, 1, Math.PI / 6); plate.rotateX(-Math.PI / 2); edge.rotateX(-Math.PI / 2);
+  W.tiles = new T.InstancedMesh(plate, B('#ffffff', add), n); W.edges = new T.InstancedMesh(edge, B('#ffffff', add), n);
+  S.cells.forEach((c, i) => { const [x, z] = pos(c); m.makeTranslation(x, 0, z); W.tiles.setMatrixAt(i, m); m.makeTranslation(x, 0.012, z); W.edges.setMatrixAt(i, m); }); W.tiles.frustumCulled = W.edges.frustumCulled = false; W.scene.add(W.tiles, W.edges);
+  CREW.forEach((cr, i) => W.scene.add(border(S.cells.filter(c => c.by === i), cr.color, 0.05, 0.82)));
+  W.pick = new T.Group(); const r1 = mesh(new T.RingGeometry(0.98, 1.06, 6, 1, Math.PI / 6), B('#ffffff', {side:T.DoubleSide})), r2 = mesh(new T.RingGeometry(1.2, 1.23, 48, 1, 0.3, 1.6), B('#d9f4f2', {side:T.DoubleSide})), r3 = r2.clone(); r3.rotation.z = Math.PI; W.pickSpin = new T.Group(); W.pickSpin.add(r2, r3); W.pick.add(r1, W.pickSpin); W.pick.rotation.x = -Math.PI / 2; W.scene.add(W.pick);
+}
+function border(cells, color, size, r, y = 0.02, only){ // contour lumineux d'un groupe d'hexagones
+  const set = new Set(cells.map(c => c.id)), L = [], o = new T.Object3D(); cells.forEach(c => { const [x, z] = pos(c); DIRS.forEach(([dq, dr], k) => { const nb = NEAR[c.id].find(i => S.cells[i].q === c.q + dq && S.cells[i].r === c.r + dr); if ((nb !== undefined && set.has(nb)) || (only && !only(S.cells[nb]))) return; const a = k * Math.PI / 3; L.push([x + Math.cos(a) * r, z + Math.sin(a) * r, -a]); }); });
+  const im = new T.InstancedMesh(new T.BoxGeometry(size, size, 0.98), B(color), L.length); L.forEach(([x, z, a], i) => { o.position.set(x, y, z); o.rotation.y = a; o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.frustumCulled = false; return im;
+}
+function buildStation(){ // station d'amarrage : un moyeu, trois quais, des panneaux solaires
+  const St = W.station = new T.Group(), white = M('#f3f6f6', {roughness:0.4}), grey = M('#8ea4a9', {roughness:0.5, metalness:0.3}), dark = M('#12343b', {roughness:0.4}), lamp = B('#ffe7b0'), blue = B('#8fdcf5'), red = B('#ff6f59'); W.scene.add(St);
+  const put3 = (p, g, m, x, y, z) => { const o = mesh(g, m, x, y, z); p.add(o); return o; }, cyl = (p, r1, r2, h, m, y, n = 36) => put3(p, new T.CylinderGeometry(r1, r2, h, n), m, 0, y, 0);
+  // moyeu et tour de contrôle
+  cyl(St, 0.1, 0.34, 0.5, grey, -0.5); cyl(St, 0.72, 0.5, 0.26, white, -0.14); cyl(St, 0.8, 0.8, 0.12, dark, 0.05); cyl(St, 0.62, 0.8, 0.22, white, 0.22); cyl(St, 0.36, 0.44, 0.34, white, 0.5); cyl(St, 0.4, 0.4, 0.1, dark, 0.7); cyl(St, 0.22, 0.4, 0.14, white, 0.82); cyl(St, 0.015, 0.025, 0.55, grey, 1.16, 8); put3(St, new T.SphereGeometry(0.04, 10, 8), red, 0, 1.45, 0); const beacon = glow('#ff6f59', 0.55, 0.9); beacon.position.y = 1.45; St.add(beacon); W.beacon = beacon;
+  for (let i = 0; i < 26; i++) { const a = i / 26 * 6.2832; put3(St, new T.BoxGeometry(0.02, 0.05, 0.075), i % 4 ? lamp : blue, Math.cos(a) * 0.8, 0.05, Math.sin(a) * 0.8).rotation.y = -a; if (i % 2) put3(St, new T.BoxGeometry(0.02, 0.045, 0.06), lamp, Math.cos(a) * 0.4, 0.7, Math.sin(a) * 0.4).rotation.y = -a; }
+  W.radar = new T.Group(); W.radar.position.set(0, 0.96, 0); const dish = put3(W.radar, new T.SphereGeometry(0.17, 20, 10, 0, 6.2832, 0, 0.9), M('#f3f6f6', {side:T.DoubleSide}), 0.1, 0.1, 0); dish.rotation.z = 1.9; St.add(W.radar);
+  // trois quais, un par commandant, avec pinces et feux à sa couleur
+  MID.forEach((a, i) => { const q = new T.Group(), col = M(CREW[i].color, {emissive:CREW[i].color, emissiveIntensity:0.3}), bx = (w, h, d, m, x, y, z) => put3(q, new T.BoxGeometry(w, h, d), m, x, y, z); q.rotation.y = -a; bx(1.75, 0.13, 0.3, white, 1.5, 0.05, 0); bx(1.6, 0.035, 0.06, col, 1.55, 0.13, 0); bx(1.7, 0.06, 0.2, dark, 1.5, -0.04, 0); bx(0.2, 0.24, 0.56, white, 2.42, 0.06, 0); bx(0.03, 0.12, 0.4, col, 2.53, 0.07, 0);
+    for (const x of [1.22, 1.95]) for (const s of [-1, 1]) { bx(0.09, 0.05, 0.34, grey, x, 0.04, s * 0.3); bx(0.22, 0.09, 0.05, white, x, 0.04, s * 0.48); } for (let k = 0; k < 6; k++) for (const s of [-1, 1]) put3(q, new T.SphereGeometry(0.018, 6, 6), k % 2 ? lamp : blue, 0.95 + k * 0.29, 0.13, s * 0.13); St.add(q); });
+  // entre les quais : bras, réservoirs et panneaux solaires
+  const cell = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#123c66'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d5a8f'; for (let x = 0; x < 8; x++) for (let y = 0; y < 4; y++) g.fillRect(x * 16 + 1, y * 16 + 1, 14, 14); }), pan = M('#ffffff', {map:cell, roughness:0.3, metalness:0.2});
+  MID.forEach(m => { const q = new T.Group(); q.rotation.y = -(m + Math.PI / 3); put3(q, new T.BoxGeometry(1.7, 0.06, 0.07), grey, 1.5, 0.12, 0); for (const x of [1.35, 2.02]) for (const s of [-1, 1]) { const p = put3(q, new T.BoxGeometry(0.56, 0.025, 0.72), pan, x, 0.14, s * 0.46); p.rotation.x = s * -0.1; } for (const s of [-1, 1]) { const k = put3(q, new T.CapsuleGeometry(0.11, 0.2, 5, 14), white, 0.88, 0.18, s * 0.24); k.rotation.z = Math.PI / 2; } St.add(q); });
+  for (let i = 0; i < 3; i++) { const t = put3(St, new T.TorusGeometry(1.08, 0.045, 10, 40, 1.3), white, 0, 0.05, 0); t.rotation.set(Math.PI / 2, 0, MID[i] + 0.4); }
+  W.shield = mesh(new T.SphereGeometry(2.75, 40, 24), new T.ShaderMaterial({transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms:{c:{value:new T.Color('#8fdcf5')}}, vertexShader:RIMV, fragmentShader:'uniform vec3 c;varying float f;void main(){gl_FragColor=vec4(c,.08+.9*pow(f,2.2));}'}), 0, 0.3); W.shield.visible = false; W.scene.add(W.shield);
+}
+const RIMV = 'varying float f;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);f=1.-abs(dot(n,normalize(-p.xyz)));gl_Position=projectionMatrix*p;}';
+const air = (R, color) => mesh(new T.SphereGeometry(R * 1.07, 56, 40), new T.ShaderMaterial({transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms:{c:{value:new T.Color(color)}}, vertexShader:RIMV, fragmentShader:'uniform vec3 c;varying float f;void main(){gl_FragColor=vec4(c,.75*pow(f,2.6));}'}));
+const PAL = {gas:[['#f29a7c','#ffd9b8','#d9694f'],['#cf87ab','#ffd3df','#a05a86'],['#e8c274','#fff1c9','#c4894a'],['#7fb9c9','#d6f0f2','#4b8ba3']], rock:[['#b3917e','#8a6858','#d9bba5'],['#93a5b5','#677b8c','#c3d1db'],['#c2745a','#8e4c3b','#e3a88b']]};
+function planet(c){
+  const kind = c.kind, life = kind === 'life', p = life ? ['#2f93c2', '#7ed957', '#4fae3e'] : PAL[kind][c.id % PAL[kind].length];
+  let k = c.id * 7919 + 11; const R = () => (k = k * 16807 % 2147483647) / 2147483647, blob = (g, w, x, y, r, col) => { g.fillStyle = col; for (const dx of [-w, 0, w]) { g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.2832, q = r * (0.72 + 0.35 * Math.sin(a * 3 + x) * Math.cos(a * 2 + y)); g.lineTo(x + dx + Math.cos(a) * q * 1.5, y + Math.sin(a) * q); } g.fill(); } };
+  const t = canvasTex(512, 256, (g, w, h) => { g.fillStyle = p[0]; g.fillRect(0, 0, w, h);
+    if (kind === 'gas') { for (let b = 0; b < 9; b++) { const y0 = h * (b + 0.2) / 9, th = h / 9 * (0.3 + R() * 0.5), f = 1 + b % 3; g.fillStyle = p[1 + b % 2] + 'cc'; g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y0 + Math.sin(x / w * 6.2832 * f + b) * 3); for (let x = w; x >= 0; x -= 8) g.lineTo(x, y0 + th + Math.sin(x / w * 6.2832 * (f + 1) + b) * 3); g.fill(); } g.fillStyle = p[2]; g.beginPath(); g.ellipse(w * 0.6, h * 0.62, 30, 13, 0, 0, 7); g.fill(); }
+    else if (life) { for (let i = 0; i < 9; i++) blob(g, w, R() * w, h * (0.2 + R() * 0.6), 24 + R() * 30, p[1]); for (let i = 0; i < 12; i++) blob(g, w, R() * w, h * (0.25 + R() * 0.5), 7 + R() * 10, p[2]); g.fillStyle = '#ffffffd9'; for (let i = 0; i < 16; i++) { g.beginPath(); g.ellipse(R() * w, h * (0.15 + R() * 0.7), 26 + R() * 40, 4 + R() * 4, 0, 0, 7); g.fill(); } g.fillRect(0, 0, w, 16); g.fillRect(0, h - 16, w, 16); }
+    else { for (let i = 0; i < 16; i++) blob(g, w, R() * w, R() * h, 10 + R() * 26, p[1 + i % 2] + '99'); for (let i = 0; i < 14; i++) { const x = R() * w, y = h * (0.15 + R() * 0.7), r = 4 + R() * 9; g.fillStyle = p[1]; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = p[2]; g.beginPath(); g.arc(x + 2, y + 2, r * 0.7, 0, 7); g.fill(); } } });
+  const r = life ? 0.8 : kind === 'gas' ? 0.82 : 0.52, G = new T.Group(), b = mesh(new T.SphereGeometry(r, 56, 40), M('#ffffff', {map:t, roughness:0.85})); b.userData.spin = 0.18; const ax = new T.Group(), [ox, oz] = pos(c), ol = Math.hypot(ox, oz) || 1; ax.quaternion.setFromAxisAngle(new T.Vector3(oz / ol, 0, -ox / ol), 0.6); ax.rotateZ(0.22); ax.add(b); G.add(ax, air(r, life ? '#bff0ff' : p[1])); G.position.y = r + 0.3; G.userData.r = r;
+  if (kind === 'gas' && c.id % 2 && !c.harv) { const q = mesh(new T.RingGeometry(r * 1.3, r * 1.75, 60), B(p[1], {side:T.DoubleSide, transparent:true, opacity:0.6})); q.rotation.x = -Math.PI / 2; ax.add(q); }
+  return G;
+}
+function model(c){
+  const G = new T.Group(), white = M('#f3f6f6'), add = (g, m, x, y, z) => { const o = mesh(g, typeof m === 'string' ? M(m) : m, x, y, z); G.add(o); return o; };
+  if (['gas', 'rock', 'life'].includes(c.kind)) G.add(planet(c)); if (c.kind === 'life') { const g = glow('#a8f28a', 4, 0.5); g.position.y = 1; G.add(g); }
+  if (c.kind === 'belt') { const o = add(W.rocks ??= rocks(), W.rockMat ??= M('#cbb5a2', {flatShading:true}), 0, 0, 0); o.rotation.y = c.id * 1.7; o.userData.spin = c.id % 2 ? 0.12 : -0.1; }
+  if (c.kind === 'wreck') { const a = add(new T.CapsuleGeometry(0.14, 0.7, 4, 14), '#b9c6c8', -0.12, 0.5, 0); a.rotation.set(0.4, 0.3, 1.1); const b = add(new T.TorusGeometry(0.3, 0.05, 8, 24, 3.6), '#8fa3a7', 0.3, 0.45, 0.1); b.rotation.set(1, 0.6, 0); const l = glow('#ff6f59', 0.5); l.position.set(-0.3, 0.75, 0.1); G.add(l); }
+  if (c.kind === 'storm') for (let i = 0; i < 8; i++) { const s = glow(i % 3 ? '#7f97e0' : '#d8e2ff', 0.9 + i % 3 * 0.35, 0.5); s.position.set(Math.cos(i * 2.4) * 0.42, 0.4 + i % 3 * 0.16, Math.sin(i * 2.4) * 0.42); G.add(s); }
+  if (c.kind === 'nest') { for (let i = 0; i < 7; i++) { const a = i * 0.898, o = add(new T.ConeGeometry(0.1, 0.85, 4), M('#4a1820', {flatShading:true}), Math.cos(a) * 0.28, 0.45, Math.sin(a) * 0.28); o.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); } const l = glow('#ff4a36', 1.3); l.position.y = 0.5; G.add(l); }
+  if (c.harv) { const big = c.kind === 'gas', R = big ? 1.1 : c.kind === 'rock' ? 0.76 : 0.7, y = big ? 1.12 : c.kind === 'rock' ? 0.82 : 0.5, H = new T.Group(); // récolteur : anneau blanc et nacelles
+    const t = mesh(new T.TorusGeometry(R, 0.045, 10, 60), white); t.rotation.x = Math.PI / 2; H.add(t); for (let i = 0; i < 4; i++) { const a = i * 1.571, o = mesh(new T.CapsuleGeometry(0.075, 0.16, 4, 12), M('#ffd35c', {emissive:'#ffd35c', emissiveIntensity:0.45}), Math.cos(a) * R, 0, Math.sin(a) * R); H.add(o); } H.userData.spin = 0.9; H.position.y = y; const tilt = new T.Group(); tilt.rotation.z = 0.16; tilt.add(H); G.add(tilt); }
+  return G;
+}
+function shipMesh(col, foe){
+  const G = new T.Group(), s = new T.Shape(); s.moveTo(0, 0.32); s.lineTo(foe ? 0.62 : 0.5, foe ? 0.2 : -0.3); s.lineTo(foe ? 0.3 : 0.44, -0.42); s.lineTo(0, -0.24); s.lineTo(foe ? -0.3 : -0.44, -0.42); s.lineTo(foe ? -0.62 : -0.5, foe ? 0.2 : -0.3); s.closePath();
+  const w = mesh(new T.ExtrudeGeometry(s, {depth:0.03, bevelEnabled:false}), M(foe ? '#9c2c3a' : col, foe ? {emissive:'#7a1c28', emissiveIntensity:0.5} : {})); w.rotation.x = Math.PI / 2; const b = mesh(new T.SphereGeometry(0.15, 20, 14), M(foe ? '#d5545c' : '#f7fafa'), 0, 0.03, 0); b.scale.set(1, 0.8, 3.6); const v = mesh(new T.SphereGeometry(0.09, 14, 10), B(foe ? '#ff4a36' : '#0b3238'), 0, 0.09, 0.24); v.scale.z = 1.6; const e = glow(foe ? '#ff4a36' : '#bdf3ff', 0.7); e.position.z = -0.56; G.add(w, b, v, e); return G;
+}
+function rocks(){ // une seule géométrie pour tout un champ d'astéroïdes : rapide même avec 100 champs
+  const p = [], q = new T.Vector3(); for (let i = 0; i < 11; i++) { const g = new T.DodecahedronGeometry(0.09 + i * 37 % 5 * 0.04, 0), a = i * 2.4, d = 0.14 + i * 0.062, b = g.attributes.position; for (let k = 0; k < b.count; k++) { q.fromBufferAttribute(b, k); p.push(q.x + Math.cos(a) * d, q.y * 0.9 + 0.3 + i % 4 * 0.14, q.z + Math.sin(a) * d); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
+}
+const wp = (c, y = 0.35) => { const [x, z] = pos(typeof c === 'number' ? S.cells[c] : c); return new T.Vector3(x, y, z); };
+function wipe(g){ g.children.slice().forEach(o => { g.remove(o); o.traverse && o.traverse(k => { if (k.geometry && k.geometry !== W.rocks && !k.isSprite) k.geometry.dispose(); }); }); }
+function line(pts, color, o = 1, r = 0.035){ if (pts.length < 2) return new T.Group(); return mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'catmullrom', 0.12), Math.min(240, pts.length * 8), r, 6), B(color, {transparent:true, opacity:o})); }
+function label(txt, hot){ // pourcentage flottant au-dessus d'un hexagone
+  W.lab ??= {}; const k = txt + hot, t = W.lab[k] ??= canvasTex(160, 72, (g, w, h) => { g.font = '600 50px Saira, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#04191fdd'; g.strokeText(txt, w / 2, h / 2); g.fillStyle = hot ? '#ffd35c' : '#ffffff'; g.fillText(txt, w / 2, h / 2); });
+  const s = new T.Sprite(new T.SpriteMaterial({map:t, transparent:true, depthTest:false})); s.scale.set(1.5, 0.68, 1); s.renderOrder = 5; return s;
+}
+const RAMP = ['#0f454b', '#1f8085', '#3fb9bb', '#e9b85a'];
+function heat(p){ const C = new T.Color(), x = Math.max(0, Math.min(2.999, Math.log(Math.max(p, 1e-6) / W.p0 / 0.35) / Math.log(3.2))), i = Math.floor(x); return C.set(RAMP[i]).lerp(new T.Color(RAMP[i + 1]), x - i); }
+function syncWorld(){ // ne recolore que ce qui change
+  W.sig ??= {}; W.p0 = 1 / Math.max(1, S.cells.filter(c => c.by === 0 && c.ring >= CONFIG.lifeFrom).length); const C = new T.Color(); let ch = false;
+  S.cells.forEach((c, i) => {
+    const see = S.reveal ? 2 : c.vis, bad = see && CONFIG.hazard[c.kind], pb = c.w > 0 ? Math.round(Math.log(prob(c)) * 6) : 'x', sg = see + '|' + c.harv + '|' + pb; if (W.sig[i] === sg) return; const old = (W.sig[i] || '').split('|').slice(0, 2).join(), nw = sg.split('|').slice(0, 2).join(); W.sig[i] = sg; ch = true;
+    const mine = c.by === 0; let p, e; if (c.kind === 'life' && see === 2) { p = '#4c8a34'; e = '#a8f28a'; } else if (bad) { p = '#4a1712'; e = '#e0604a'; } else if (c.w > 0) { p = heat(prob(c)); if (!see) p.multiplyScalar(0.14); e = see ? '#8fdedd' : '#123f45'; } else if (see === 2) { p = '#0c4348'; e = '#4fb0b2'; } else if (see === 1) { p = '#08282d'; e = '#2a7276'; } else { p = '#010a0c'; e = mine ? '#0d383d' : '#0a2a2f'; }
+    W.tiles.setColorAt(i, C.set(p)); W.edges.setColorAt(i, C.set(e)); if (old === nw) return;
+    const o = W.models.children.find(m => m.userData.i === i); if (o) W.models.remove(o); let m = null;
+    if ((see === 2 && c.kind !== 'empty') || bad) m = model(c); else if (see === 1 && c.kind !== 'empty' && c.w <= 0 && !(c.by === 0 && c.ring >= CONFIG.lifeFrom)) { m = new T.Group(); const d = mesh(W.oct ??= new T.OctahedronGeometry(0.17), W.octM ??= B('#ffffff'), 0, 0.85); d.userData.spin = 1.4; d.userData.bob = i; const g = glow('#d9f4f2', 0.8, 0.6); g.position.y = 0.85; m.add(d, mesh(W.stem ??= new T.CylinderGeometry(0.012, 0.012, 0.75, 5), W.stemM ??= B('#d9f4f2', {transparent:true, opacity:0.6}), 0, 0.38), g); }
+    if (m) { const [x, z] = pos(c); m.position.set(x, 0, z); m.userData.i = i; W.models.add(m); }
+  });
+  if (ch) { W.tiles.instanceColor.needsUpdate = W.edges.instanceColor.needsUpdate = true; wipe(W.labels); S.cells.filter(c => c.w > 0 && c.vis === 1 && prob(c) >= 0.015).sort((a, b) => b.w - a.w).slice(0, 26).forEach((c, i) => { const s = label(pct(prob(c)).replace(/\.\d/, ''), i === 0); s.position.copy(wp(c, c.kind === 'empty' ? 0.3 : 1.25)); W.labels.add(s); }); }
+  const R = spec(S.ships[UI.ship]).range; if (W.rng !== R) { W.rng = R; wipe(W.reach); const D = S.cells[DOCK[0]], b = border(S.cells.filter(c => c.by === 0 && dist(c, D) <= R), '#f3f6f6', 0.06, 0.84, 0.05, x => x && x.by === 0); W.reach.add(b); const top = Math.max(...S.ships.filter(s => !s.by).map(s => spec(s).range)); if (W.top !== top) { W.top = top; W.size = null; } }
+  const s = S.sel !== null ? S.cells[S.sel] : null; W.pick.visible = !!s; if (s) { const [x, z] = pos(s); W.pick.position.set(x, 0.05, z); }
+}
+const shipPos = s => { if (s.st === 'dock') { const a = MID[s.by]; return new T.Vector3(Math.cos(a) * 2.6, 0.4, Math.sin(a) * 2.6); } const a = wp(s.pos, 0.75); if (!s.route.length || s.ask) return a; return a.lerp(wp(s.route[0], 0.75), Math.min(1, Math.max(0, (S.t - s.leg) / s.dur))); };
+function syncBerths(){ // chaque vaisseau à quai est posé contre son ponton
+  const key = S.ships.map(s => s.id + s.st + (s.by ? '' : modKey(s))).join(); if (W.berthK === key) return; W.berthK = key; if (!W.berth) W.scene.add(W.berth = new T.Group()); wipe(W.berth); const n = [0, 0, 0];
+  S.ships.forEach(s => { const k = n[s.by]++; if (s.st !== 'dock') return; const m = s.by ? shipMesh(CREW[s.by].color) : shipModel(s.mods, lookOf(s)), a = MID[s.by], al = k > 1 ? 1.25 : 1.85, si = (k % 2 ? 1 : -1) * 0.74; m.scale.setScalar(s.by ? 0.62 : 0.78); m.position.set(Math.cos(a) * al - Math.sin(a) * si, 0.1, Math.sin(a) * al + Math.cos(a) * si); m.rotation.y = Math.PI / 2 - a; W.berth.add(m); });
+}
+function syncShips(){
+  syncBerths();
+  W.fleet ??= {}; for (const s of S.ships) {
+    let m = W.fleet[s.id]; if (m && !s.by && m.userData.k !== modKey(s)) { W.ships.remove(m); m = null; } if (!m) { m = W.fleet[s.id] = s.by ? shipMesh(CREW[s.by].color) : shipModel(s.mods, lookOf(s)); m.userData.k = s.by ? '' : modKey(s); m.scale.setScalar(s.by ? 1.25 : 1.45); W.ships.add(m); } m.visible = s.st === 'out' && !(S.over && S.over.won); if (!m.visible) continue;
+    m.position.copy(shipPos(s)); if (s.ask && !calm) m.position.y += Math.sin(performance.now() / 260) * 0.08; if (s.route.length) { const g = new T.Object3D(); g.position.copy(m.position); const w = wp(s.route[0], m.position.y); if (w.distanceTo(m.position) > 0.05) { g.lookAt(w); m.quaternion.slerp(g.quaternion, calm ? 1 : 0.16); } } }
+  // trajets en cours : jaune à l'aller, blanc au retour, rouge devant un danger
+  const key = S.ships.filter(s => !s.by && s.st === 'out').map(s => [s.id, s.pos, s.route.length, s.home, !!s.ask].join()).join('|') + S.ver; if (W.trk !== key) { W.trk = key; wipe(W.aim); S.ships.filter(s => !s.by && s.st === 'out').forEach(s => { W.aim.add(line([s.pos, ...s.route].map(i => wp(i, 0.5)), s.home ? '#f3f6f6' : '#ffd35c', 0.75, 0.028)); if (s.target !== null && !s.home) { const r = mesh(new T.RingGeometry(0.3, 0.4, 24), B('#ffd35c', {side:T.DoubleSide})); r.rotation.x = -Math.PI / 2; r.position.copy(wp(s.target, 0.08)); W.aim.add(r); } if (s.ask) { const g = glow('#ff6f59', 2.6, 0.9); g.position.copy(wp(s.ask.cell, 0.6)); W.aim.add(g); } }); }
+  // comètes : noyau de glace, chevelure, et le trajet à venir avec les heures
+  const ck = S.comets.map(k => k.id + '_' + k.at).join(); if (W.cometK !== ck) { W.cometK = ck; W.lane ??= new T.Group(); if (!W.lane.parent) W.scene.add(W.lane); wipe(W.lane); S.comets.forEach(k => { const cells = [...(k.at >= 0 ? [k.path[k.at], ...NEAR[k.path[k.at]]].map(id => [id, 1]) : []), ...k.path.slice(k.at + 1, k.at + 11).map((id, n) => [id, 0, k.at + 1 + n])]; for (const [id, now, i] of cells) { const m = mesh(now ? new T.CircleGeometry(0.9, 6, Math.PI / 6) : new T.RingGeometry(0.56, 0.68, 6, 1, Math.PI / 6), B(now ? '#6fc4ff' : '#b8e6ff', {transparent:true, opacity:now ? 0.38 : 0.85 - (i - k.at) * 0.06, side:T.DoubleSide, depthWrite:false})); m.rotation.x = -Math.PI / 2; m.position.copy(wp(id, 0.09)); W.lane.add(m); if (!now && (i - k.at) % 3 === 0) { const l = label(Math.round((i - k.at) * k.h) + ' h'); l.position.copy(wp(id, 0.4)); l.scale.multiplyScalar(0.68); W.lane.add(l); } } }); }
+  W.ice ??= new Map(); for (const [id, g] of W.ice) if (!S.comets.some(k => k.id === id)) { W.scene.remove(g); W.ice.delete(id); }
+  S.comets.forEach(k => { let g = W.ice.get(k.id); if (!g) { g = cometMesh(); W.ice.set(k.id, g); W.scene.add(g); } const f = Math.max(0, Math.min(k.path.length - 1.001, (S.t - k.t0) / k.h - 0.5)), i = Math.floor(f), a = wp(k.path[i], 0.95), z = wp(k.path[i + 1], 0.95); g.position.copy(a).lerp(z, f - i); g.lookAt(g.position.clone().add(z.sub(a))); g.userData.core.rotation.x += 0.012; g.userData.core.rotation.z += 0.007; });
+  // sondes : un éclair qui laisse une traînée
+  while (W.probes.children.length > S.probes.length) W.probes.remove(W.probes.children[0]); while (W.probes.children.length < S.probes.length) { const g = new T.Group(), t = mesh(new T.CylinderGeometry(0.05, 0.004, 1, 8), B('#bdf3ff', {transparent:true, opacity:0.8})); t.rotation.x = Math.PI / 2; t.position.z = -0.5; const b = new T.Group(); b.add(t); g.add(glow('#bdf3ff', 1.8), glow('#ffffff', 0.7), b); g.userData.b = b; W.probes.add(g); }
+  S.probes.forEach((p, i) => { const g = W.probes.children[i], d = 3.46 + (S.t - p.start) / CONFIG.probeHours * Math.sqrt(3); g.position.set(Math.cos(p.ang) * d, 0.7, Math.sin(p.ang) * d); g.userData.b.rotation.y = Math.PI / 2 - p.ang; g.userData.b.scale.z = Math.min(5, d - 3); });
+  const r = S.raid; W.shield.visible = !!(r && r.shield); if (!!r !== W.raid.children.length > 0) { W.raid.clear(); if (r) for (let i = 0; i < 7; i++) { const m = shipMesh('#c23a42', true); m.scale.setScalar(i ? 1.4 : 2.4); W.raid.add(m); } }
+  if (r) { const k = (S.t - r.start) / (r.at - r.start), d = 30 - 27 * k, a = MID[0] + r.ang; W.raid.children.forEach((m, i) => { const q = Math.ceil(i / 2), b = a + (i % 2 ? 1 : -1) * q * 1.7 / d, e = d + q; m.position.set(Math.cos(b) * e, 2 + q * 0.15, Math.sin(b) * e); m.lookAt(0, 1, 0); }); }
+}
+function cometMesh(){
+  const G = new T.Group(), geo = new T.IcosahedronGeometry(0.42, 2), p = geo.attributes.position, v = new T.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const q = 0.86 + 0.2 * Math.sin(v.x * 11) * Math.cos(v.y * 9 + v.z * 7); p.setXYZ(i, v.x * q * 1.15, v.y * q, v.z * q); } geo.computeVertexNormals();
+  const core = mesh(geo, M('#dff3ff', {flatShading:true, roughness:0.25, emissive:'#4c9fd0', emissiveIntensity:0.35})); G.add(core, glow('#9fdcff', 3.4, 0.85), glow('#ffffff', 1.5, 0.7)); G.userData.core = core;
+  const fade = W.tailTex ??= canvasTex(8, 128, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#fff'); l.addColorStop(0.35, '#777'); l.addColorStop(1, '#000'); g.fillStyle = l; g.fillRect(0, 0, w, h); });
+  for (const [r, L, col, o] of [[0.36, 5.2, '#8fd4ff', 0.55], [0.17, 7, '#ffffff', 0.45]]) { const t = mesh(new T.CylinderGeometry(r, r * 2.2, L, 22, 1, true), B(col, {map:fade, transparent:true, opacity:o, blending:T.AdditiveBlending, depthWrite:false, side:T.DoubleSide})); t.rotation.x = Math.PI / 2; t.position.z = -L / 2; G.add(t); }
+  for (let i = 0; i < 12; i++) { const s = glow('#dff3ff', 0.16 + i % 3 * 0.07, 0.8); s.position.set(Math.sin(i * 2.4) * (0.2 + i * 0.03), Math.cos(i * 2.4) * (0.2 + i * 0.03), -0.7 - i * 0.36); G.add(s); } return G;
+}
+function beam(ang){ // visée d'une sonde : les hexagones qu'elle va lire
+  const k = ang === null ? null : ang.toFixed(2) + S.ver; if (W.beamK === k) return; W.beamK = k; if (!W.beam) W.scene.add(W.beam = new T.Group()); wipe(W.beam); if (ang === null) return; const h = probeHits(ang), g = W.ringG ??= new T.RingGeometry(0.72, 0.86, 6, 1, Math.PI / 6), m = B('#bdf3ff', {side:T.DoubleSide, transparent:true, opacity:0.95});
+  h.forEach(([i]) => { const r = mesh(g.clone(), m); r.rotation.x = -Math.PI / 2; r.position.copy(wp(i, 0.07)); W.beam.add(r); }); const L = 3.46 + probeSpec().reach * Math.sqrt(3); W.beam.add(line([new T.Vector3(Math.cos(ang) * 2.6, 0.4, Math.sin(ang) * 2.6), new T.Vector3(Math.cos(ang) * L, 0.4, Math.sin(ang) * L)], '#bdf3ff', 0.9, 0.04));
+}
+function drawPlan(s, to, hi){ // les deux routes possibles vers l'hexagone choisi
+  const k = s && to !== null ? [s.id, s.st, s.pos, s.route.length, to, S.ver, hi].join() : null; if (W.planK === k) return; W.planK = k; wipe(W.plan); if (!k) return; const from = s.st === 'dock' ? DOCK[0] : moving(s) ? s.route[0] : s.pos;
+  UI.routes.forEach((p, i) => { const on = hi === null || hi === i; W.plan.add(line([from, ...p.out].map(c => wp(c, 0.42 + i * 0.05)), p.far ? '#ff6f59' : i ? '#d9f4f2' : '#ffd35c', on ? 1 : 0.25, on ? 0.05 : 0.03)); if (on) p.out.filter(c => danger(S.cells[c])).forEach(c => { const g = glow('#ff6f59', 1.9, 0.9); g.position.copy(wp(c, 0.5)); W.plan.add(g); }); });
+}
+/* --- la caméra : au poste, en vol avec un vaisseau, ou vue du système entier --- */
+const mix = (a, b, k) => a + (b - a) * k;
+function place(x, z, d, p, az){ const c = W.cam; c.position.set(x - Math.cos(az) * Math.cos(p) * d, Math.sin(p) * d, z - Math.sin(az) * Math.cos(p) * d); c.lookAt(x, 0, z); c.updateMatrixWorld(); }
+function seat(xl, K){ // cadre le secteur jusqu'un peu au-delà de la portée
+  const v = new T.Vector3(), a = MID[0], y = (f, l = 0) => v.set(Math.cos(a) * f - Math.sin(a) * l, 0, Math.sin(a) * f + Math.cos(a) * l).project(W.cam), at = (f, d, p) => place(Math.cos(a) * f, Math.sin(a) * f, d, p, a); let top = 9;
+  for (const xk of [1, 0.9, 0.8, 0.7, 0.62]) { if (top < 0.06) break; for (let p = 0.5; p <= 1.02; p += 0.04) for (let d = 7; d < 70; d += 0.5) { let lo = -6, hi = 24; for (let i = 0; i < 12; i++) { const f = (lo + hi) / 2; at(f, d, p); if (y(K * 1.75).y > 0.74) lo = f; else hi = f; } if (Math.abs(y(K * 0.866, K * 1.55).x) > xl * xk) continue; const e = Math.abs(y(-0.3).y + 0.66); if (e < top) { top = e; W.seat = d; W.pitch = p; W.fwd = lo; } break; } } // la station reste visible en bas de la vitre
+  V.fwd = W.fwd;
+}
+function camera(dt){
+  const w = innerWidth, dh = $('dash').offsetHeight, h = Math.max(120, innerHeight - dh + 26), key = [w, h, CONFIG.pixel].join();
+  if (W.size !== key) { const first = !W.w; W.size = key; W.w = w; W.h = h; W.r.setPixelRatio(Math.min(2, devicePixelRatio || 1) / CONFIG.pixel); W.r.setSize(w, h, false); view.style.height = h + 'px'; view.style.imageRendering = CONFIG.pixel > 1 ? 'pixelated' : ''; W.cam.aspect = w / h; W.cam.updateProjectionMatrix();
+    seat(w / h < 0.95 ? 2.1 : 1.3, Math.min(CONFIG.radius, 2 + W.top + 0.6)); const v = new T.Vector3(), E = CONFIG.radius * Math.sqrt(3) + 1; for (W.far = 20; W.far < 120; W.far += 0.5) { place(0, 0, W.far, 1.05, V.az); if ([0, 1, 2, 3, 4, 5].every(i => { v.set(Math.cos(i * 1.047) * E, 0, Math.sin(i * 1.047) * E).project(W.cam); return Math.abs(v.x) < 0.95 && v.y < 0.8 && v.y > -0.92; })) break; }
+    if (first) Object.assign(V, {x:Math.cos(V.az) * V.fwd, z:Math.sin(V.az) * V.fwd, d:W.seat, p:W.pitch}); drawHull(w, innerHeight, dh); }
+  const e = calm ? 1 : Math.min(1, dt * 6), f = V.follow !== null ? S.ships[V.follow] : null; let gx, gz, gd, gp;
+  if (S.over && S.over.won) { const c = S.cells.find(c => c.kind === 'life'), [x, z] = pos(c), a = Math.atan2(z, x), q = Math.hypot(x, z) - 0.1; V.goAz = a; V.goOver = 0; W.key.intensity = 0.55; gx = Math.cos(a) * q; gz = Math.sin(a) * q; gd = 6.4; gp = 0.6; }
+  else if (f && f.st === 'out') { const q = shipPos(f); gx = q.x; gz = q.z; gd = 11 * V.zoom; gp = 0.6; V.goAz = Math.atan2(gz, gx); }
+  else { if (f) V.follow = null; gx = Math.cos(V.az) * V.fwd * (1 - V.goOver); gz = Math.sin(V.az) * V.fwd * (1 - V.goOver); gd = mix(W.seat, W.far, V.goOver) * V.zoom; gp = mix(W.pitch, 1.05, V.goOver); }
+  if (V.goAz !== null) { const d = Math.atan2(Math.sin(V.goAz - V.az), Math.cos(V.goAz - V.az)); V.az += d * e; if (Math.abs(d) < 0.004) { V.az = V.goAz; V.goAz = null; } }
+  V.x = mix(V.x, gx, e); V.z = mix(V.z, gz, e); V.d = mix(V.d, gd, e); V.p = mix(V.p, gp, e); V.px = mix(V.px, V.mx, e); V.py = mix(V.py, V.my, e); V.shake = Math.max(0, V.shake - dt * 1.6);
+  const j = calm ? 0 : V.shake * 0.02; place(V.x, V.z, V.d, V.p + V.py * 0.02, V.az + V.px * 0.03); if (j) { W.cam.rotation.z += Math.sin(performance.now() / 23) * j; W.cam.updateMatrixWorld(); }
+  $('hull').style.transform = calm ? '' : `translate(${(-V.px * 9).toFixed(1)}px,${(-V.py * 6 + Math.sin(performance.now() / 31) * j * 200).toFixed(1)}px)`; W.key.position.copy(W.cam.position);
+}
+/* --- le modèle d'un vaisseau : chaque module se voit --- */
+function shipModel(mods, paint){
+  const G = new T.Group(), white = M('#f7fafa', {roughness:0.32}), grey = M('#8ea4a9', {roughness:0.45, metalness:0.4}), dark = M('#12343b', {roughness:0.35, metalness:0.3}), col = M(paint, {roughness:0.35}), part = {}, on = (slot, g, m, x = 0, y = 0, z = 0) => { const o = mesh(g, m, x, y, z); o.castShadow = true; (part[slot] ??= new T.Group()).add(o); return o; };
+  const prof = [[0.001, -0.5], [0.1, -0.5], [0.15, -0.34], [0.165, -0.02], [0.13, 0.26], [0.065, 0.47], [0.001, 0.58]].map(([x, y]) => new T.Vector2(x, y)), hull = on('body', new T.LatheGeometry(new T.SplineCurve(prof).getPoints(26).map(p => new T.Vector2(Math.max(0.001, p.x), p.y)), 30), white); hull.rotation.x = Math.PI / 2; hull.scale.z = 0.82;
+  const glass = on('body', new T.SphereGeometry(0.1, 22, 16), M('#0b3238', {roughness:0.08, metalness:0.5}), 0, 0.085, 0.2); glass.scale.set(0.8, 0.75, 1.75); const ring = on('body', new T.CylinderGeometry(0.168, 0.168, 0.05, 30, 1, true), col, 0, 0, -0.12); ring.rotation.x = Math.PI / 2; ring.scale.z = 0.84;
+  const sh = new T.Shape(); sh.moveTo(0.08, 0.16); sh.lineTo(0.52, -0.26); sh.lineTo(0.54, -0.42); sh.lineTo(0.1, -0.32); sh.closePath(); const wing = new T.ExtrudeGeometry(sh, {depth:0.022, bevelEnabled:true, bevelSize:0.008, bevelThickness:0.008, bevelSegments:2}); wing.rotateX(Math.PI / 2);
+  for (const s of [1, -1]) { const w = on('body', wing, col, 0, 0.005, 0); w.scale.x = s; if (s < 0) w.material = M(paint, {roughness:0.35, side:T.DoubleSide}); const tip = on('body', new T.BoxGeometry(0.02, 0.16, 0.18), white, s * 0.53, 0.05, -0.35); tip.rotation.x = -0.25; on('body', new T.BoxGeometry(0.2, 0.012, 0.05), white, s * 0.3, 0.012, -0.19).rotation.y = s * 0.76; }
+  const cyl = (slot, r, l, m, x, y, z, r2 = r) => { const o = on(slot, new T.CylinderGeometry(r2, r, l, 22), m, x, y, z); o.rotation.x = Math.PI / 2; return o; }, flame = (x, y, z, r, c) => { const d = on('engine', new T.CircleGeometry(r, 20), B(c), x, y, z); d.rotation.y = Math.PI; d.castShadow = false; const g = glow(c, r * 6.5, 0.85); g.position.set(x, y, z - 0.04); part.engine.add(g); };
+  if (mods.engine === 0) { cyl('engine', 0.09, 0.12, dark, 0, 0, -0.55, 0.075); flame(0, 0, -0.615, 0.07, '#bdf3ff'); }
+  if (mods.engine === 1) for (const s of [-1, 1]) { cyl('engine', 0.075, 0.34, dark, s * 0.17, 0.05, -0.42, 0.06); const t = on('engine', new T.TorusGeometry(0.085, 0.014, 10, 26), B('#8fdcf5'), s * 0.17, 0.05, -0.58); t.castShadow = false; flame(s * 0.17, 0.05, -0.596, 0.04, '#5fa9c4'); }
+  if (mods.engine === 2) for (const [x, y, r] of [[0, 0.1, 0.095], [-0.17, -0.02, 0.085], [0.17, -0.02, 0.085]]) { cyl('engine', r, 0.36, grey, x, y, -0.5, r * 0.62); cyl('engine', r * 1.06, 0.05, col, x, y, -0.6); flame(x, y, -0.685, r * 0.8, '#ffb36b'); }
+  const cap = (r, l, x, y, z) => { const o = on('tank', new T.CapsuleGeometry(r, l, 6, 18), white, x, y, z); o.rotation.x = Math.PI / 2; const b = cyl('tank', r * 1.03, 0.04, col, x, y, z); return b; };
+  if (mods.tank === 1) for (const s of [-1, 1]) cap(0.05, 0.24, s * 0.25, -0.05, -0.16); if (mods.tank >= 2) for (const s of [-1, 1]) cap(0.075, 0.4, s * 0.26, -0.07, -0.14); if (mods.tank === 3) for (const s of [-1, 1]) { cap(0.06, 0.34, s * 0.43, -0.055, -0.26); cap(0.055, 0.3, s * 0.1, -0.17, -0.12); }
+  if (mods.hull === 1) for (const s of [-1, 1]) { const p = on('hull', new T.BoxGeometry(0.03, 0.12, 0.42), grey, s * 0.165, 0.0, 0.08); p.rotation.y = s * -0.14; const q = on('hull', new T.BoxGeometry(0.036, 0.03, 0.34), col, s * 0.17, 0.0, 0.08); q.rotation.y = s * -0.14; }
+  if (mods.hull === 2) { const t = on('hull', new T.TorusGeometry(0.36, 0.022, 12, 60), grey, 0, 0, 0.12), u = on('hull', new T.TorusGeometry(0.36, 0.011, 8, 60), B('#8fdcf5'), 0, 0, 0.145); u.castShadow = false; for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785, b = on('hull', new T.BoxGeometry(0.02, 0.24, 0.05), grey, Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0.12); b.rotation.z = a - Math.PI / 2; } }
+  if (mods.bay === 1) for (const s of [-1, 1]) { const a = on('bay', new T.BoxGeometry(0.035, 0.035, 0.36), grey, s * 0.1, -0.12, 0.42); a.rotation.y = s * 0.16; for (const k of [-1, 1]) { const c = on('bay', new T.ConeGeometry(0.02, 0.13, 6), M('#ffd35c'), s * 0.13 + k * 0.025, -0.12, 0.64); c.rotation.set(Math.PI / 2, 0, k * -0.35); } on('bay', new T.SphereGeometry(0.034, 12, 10), dark, s * 0.125, -0.12, 0.58); }
+  if (mods.bay === 2) { on('bay', new T.CylinderGeometry(0.02, 0.03, 0.14, 12), grey, 0, 0.19, -0.14); const d = on('bay', new T.SphereGeometry(0.17, 26, 12, 0, 6.2832, 0, 0.95), M('#f7fafa', {side:T.DoubleSide, roughness:0.4}), 0, 0.42, -0.2); d.rotation.x = Math.PI + 0.75; on('bay', new T.SphereGeometry(0.026, 12, 10), B('#ff6f59'), 0, 0.335, -0.075); }
+  if (mods.bay === 3) { on('bay', new T.BoxGeometry(0.17, 0.11, 0.26), dark, 0, 0.165, -0.2); on('bay', new T.BoxGeometry(0.18, 0.02, 0.2), col, 0, 0.21, -0.2); for (let i = 0; i < 3; i++) on('bay', new T.BoxGeometry(0.176, 0.016, 0.03), B('#8fdcf5'), 0, 0.165, -0.28 + i * 0.075).castShadow = false; }
+  Object.values(part).forEach(p => G.add(p)); G.userData.part = part; return G;
+}
+/* --- le hangar --- */
+const GA = {ship:0, cat:'tank', pre:null, yaw:0.7, pitch:0.22, gy:0.9, gp:0.2, zoom:1, turn:true, speed:0};
+const ANG = {tank:[1.0, 0.1], engine:[2.45, 0.26], hull:[0.42, 0.16], bay:[0.55, 0.62], paint:[0.75, 0.4]};
+function buildHangar(){
+  const S3 = W.gs = new T.Scene(), P = (g, c, x = 0, y = 0, z = 0, o = {}) => { const m = mesh(g, typeof c === 'string' ? M(c, {roughness:0.7, ...o}) : c, x, y, z); m.receiveShadow = true; S3.add(m); return m; }, box = (w, h, d, c, x, y, z, o) => P(new T.BoxGeometry(w, h, d), c, x, y, z, o); S3.background = new T.Color('#c9d6d8'); S3.fog = new T.Fog('#c9d6d8', 17, 40); W.gc = new T.PerspectiveCamera(32, 1, 0.1, 120);
+  S3.add(new T.HemisphereLight('#ffffff', '#9fb3b7', 0.56)); const k = new T.DirectionalLight('#fff6ea', 0.56); k.position.set(4, 9, 5); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left:-5, right:5, top:5, bottom:-5}); k.shadow.radius = 5; k.shadow.bias = -0.002; S3.add(k); const rim = new T.PointLight('#ffe9d2', 0.1, 0, 0); rim.position.set(-6, 3, -9); S3.add(rim);
+  const floor = canvasTex(1024, 1024, (g, w) => { g.fillStyle = '#b4c3c6'; g.fillRect(0, 0, w, w); g.strokeStyle = '#a1b2b6'; g.lineWidth = 3; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, w); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } }); floor.wrapS = floor.wrapT = T.RepeatWrapping; floor.repeat.set(3, 3); const f = P(new T.PlaneGeometry(44, 44), M('#ffffff', {map:floor, roughness:0.6})); f.rotation.x = -Math.PI / 2;
+  P(new T.CylinderGeometry(2.7, 2.82, 0.16, 72), '#eef3f3', 0, 0.08); P(new T.CylinderGeometry(2.35, 2.35, 0.03, 72), '#0b3238', 0, 0.17, 0, {roughness:0.4}); const lit = P(new T.TorusGeometry(2.52, 0.03, 10, 90), B('#ffd35c'), 0, 0.17); lit.rotation.x = Math.PI / 2; for (let i = 0; i < 24; i++) { const a = i * 0.2618, t = box(0.03, 0.012, i % 6 ? 0.12 : 0.3, B(i % 6 ? '#8fdcf5' : '#f3f6f6'), Math.sin(a) * 2.12, 0.19, Math.cos(a) * 2.12); t.rotation.y = a; }
+  for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.5, d = box(0.24, 0.012, 1.1, '#e9b93f', Math.sin(a) * 3.7, 0.012, Math.cos(a) * 3.7); d.rotation.y = a; }
+  // mur du fond : grande baie ouverte sur l'étoile
+  const sky = canvasTex(1024, 512, (g, w, h) => { const l = g.createLinearGradient(0, 0, w, h); l.addColorStop(0, '#021014'); l.addColorStop(1, '#07343d'); g.fillStyle = l; g.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++) { g.fillStyle = i % 9 ? '#cfeaea' : '#ffd9c8'; const s = i % 17 ? 1.4 : 3; g.fillRect(i * 397 % w, i * 211 % h, s, s); } let q = g.createRadialGradient(230, 170, 4, 230, 170, 120); q.addColorStop(0, '#ffffff'); q.addColorStop(0.1, '#fff0d8'); q.addColorStop(0.18, '#ffd9a866'); q.addColorStop(1, '#ffd9a800'); g.fillStyle = q; g.fillRect(0, 0, w, h); q = g.createLinearGradient(700, 200, 960, 420); q.addColorStop(0, '#e6b3c8'); q.addColorStop(1, '#5a3450'); g.fillStyle = q; g.beginPath(); g.arc(820, 330, 120, 0, 7); g.fill(); g.strokeStyle = '#f0cad8'; g.lineWidth = 9; g.beginPath(); g.ellipse(820, 330, 200, 34, -0.3, 0, 7); g.stroke(); });
+  P(new T.PlaneGeometry(17, 7), B('#ffffff', {map:sky, fog:false}), 0, 4.3, -11.9); for (const [w, h, x, y] of [[23, 1.1, 0, 0.55], [23, 3, 0, 9.2], [3.4, 8, -9.9, 4.4], [3.4, 8, 9.9, 4.4], [0.35, 7, -2.9, 4.3], [0.35, 7, 2.9, 4.3]]) box(w, h, 0.7, '#e3eaeb', x, y, -11.6); box(17, 0.12, 0.2, B('#ffd35c'), 0, 1.13, -11.2);
+  for (const s of [-1, 1]) { box(0.6, 11, 26, '#d7e0e2', s * 11.5, 5, 0); for (let i = 0; i < 5; i++) { box(0.5, 9, 0.7, '#eef3f3', s * 11.1, 4.5, -9 + i * 4.4); box(0.12, 6, 0.12, B('#ffffff'), s * 10.75, 4.4, -7 + i * 4.4); } }
+  box(23, 11, 0.6, '#d7e0e2', 0, 5, 12.4); for (let i = 0; i < 6; i++) box(13, 0.07, 0.2, '#8ea4a9', 0, 0.9 + i * 1.3, 12.05); for (const s of [-1, 1]) box(0.5, 8, 0.5, '#ffd35c', s * 6.8, 4, 12); // porte du hangar
+  for (let i = 0; i < 4; i++) box(9, 0.12, 0.35, B('#ffffff'), 0, 8.4, -7 + i * 3.6);
+  // bras de robot, caisses, mécano
+  W.arms = [-1.3, -2.8].map(th => { const s = -1, b = new T.Group(); b.position.set(Math.sin(th) * 4.7, 0, Math.cos(th) * 4.7); b.rotation.y = Math.atan2(Math.cos(th), -Math.sin(th)); const add = (p, g, c, x, y, z) => { const m = mesh(g, M(c, {roughness:0.45}), x, y, z); m.castShadow = true; p.add(m); return m; }; add(b, new T.CylinderGeometry(0.5, 0.62, 0.5, 26), '#0b3238', 0, 0.25, 0); add(b, new T.BoxGeometry(0.42, 1.9, 0.42), '#f3f6f6', 0, 1.3, 0); const e = new T.Group(); e.position.y = 2.3; add(e, new T.SphereGeometry(0.34, 22, 16), '#ffd35c', 0, 0, 0); add(e, new T.BoxGeometry(1.7, 0.28, 0.28), '#f3f6f6', -s * 0.95, 0.08, 0); add(e, new T.SphereGeometry(0.2, 18, 14), '#ffd35c', -s * 1.85, 0.08, 0); add(e, new T.CylinderGeometry(0.06, 0.1, 0.55, 14), '#0b3238', -s * 1.85, -0.28, 0); b.add(e); S3.add(b); return e; });
+  [[-6.9, 0.55, 2.2, 1.1, '#ff6f59'], [-7.2, 1.45, 2.0, 0.7, '#e3eaeb'], [-7.9, 0.5, 0.6, 1, '#1f7f86'], [7.2, 0.5, -4, 1, '#ffd35c'], [8.2, 0.6, -2.8, 1.2, '#e3eaeb']].forEach(([x, y, z, s, c]) => { const b = box(s * 1.3, s, s, c, x, y, z); b.castShadow = true; b.rotation.y = x * 0.13; box(s * 1.32, s * 0.12, s * 1.02, '#0b3238', x, y, z).rotation.y = x * 0.13; });
+  const H = new T.Group(), hm = (g, c, x, y, z) => { const m = mesh(g, M(c, {roughness:0.7}), x, y, z); m.castShadow = true; H.add(m); return m; }; hm(new T.CapsuleGeometry(0.2, 0.42, 6, 16), '#ff6f59', 0, 1.14, 0).scale.z = 0.8; for (const s of [-1, 1]) { hm(new T.CapsuleGeometry(0.085, 0.55, 5, 12), '#ff6f59', s * 0.11, 0.46, 0); hm(new T.BoxGeometry(0.15, 0.12, 0.3), '#0b3238', s * 0.11, 0.07, 0.05); } const la = hm(new T.CapsuleGeometry(0.065, 0.42, 5, 12), '#ff6f59', -0.27, 1.12, 0.05); la.rotation.z = -0.2; const ra = hm(new T.CapsuleGeometry(0.065, 0.34, 5, 12), '#ff6f59', 0.24, 1.16, 0.18); ra.rotation.x = -1.2; hm(new T.BoxGeometry(0.24, 0.32, 0.025), '#0b3238', 0.13, 1.28, 0.4).rotation.x = -0.5; hm(new T.SphereGeometry(0.155, 22, 18), '#c68a63', 0, 1.67, 0); hm(new T.SphereGeometry(0.172, 22, 14, 0, 6.2832, 0, 1.5), '#f3f6f6', 0, 1.7, -0.01); hm(new T.BoxGeometry(0.34, 0.07, 0.03), '#ffd35c', 0, 1.2, 0.165); H.position.set(-3.3, 0, -1.7); H.rotation.y = 1.1; H.scale.setScalar(1.05); S3.add(H); W.mech = H;
+  W.stand = new T.Group(); W.stand.position.y = 1.35; S3.add(W.stand); W.parked = new T.Group(); S3.add(W.parked);
+}
+const lookOf = s => PAINT[s.paint][1], modKey = (s, m = s.mods) => Object.values(m).join('') + s.paint;
+function renderGarage(now, dt){
+  const w = innerWidth, h = innerHeight, k = [w, h, CONFIG.pixel].join(); if (!W.gs) buildHangar(); const s = S.ships[GA.ship]; if (GA.size !== k) { GA.size = k; W.r.setPixelRatio(Math.min(2, devicePixelRatio || 1) / CONFIG.pixel); W.r.setSize(w, h, false); view.style.height = h + 'px'; W.gc.aspect = w / h; } W.r.shadowMap.enabled = true; W.r.shadowMap.type = T.PCFSoftShadowMap;
+  const mods = GA.pre !== null && GA.cat !== 'paint' ? {...s.mods, [GA.cat]:GA.pre} : s.mods, key = s.id + modKey(s, mods) + s.st; if (GA.key !== key) { const same = GA.key && GA.key[0] === key[0]; GA.key = key; wipe(W.stand); const m = shipModel(mods, lookOf(s)); m.scale.setScalar(2.9); m.traverse(o => { if (s.st === 'lost' && o.isMesh) o.material = B('#1f6f74', {wireframe:true}); if (s.st === 'out' && o.isMesh) { o.material = B('#2f8f94', {transparent:true, opacity:0.24, depthWrite:false}); o.castShadow = false; } }); W.stand.add(m); GA.pop = same ? 0 : 1; GA.new = m.userData.part[GA.cat]; }
+  const pk = S.ships.filter(x => !x.by && x !== s && x.st === 'dock').map(x => x.id + modKey(x)).join(); if (GA.pk !== pk) { GA.pk = pk; wipe(W.parked); S.ships.filter(x => !x.by && x !== s && x.st === 'dock').forEach((x, i) => { const m = shipModel(x.mods, lookOf(x)); m.scale.setScalar(2.3); m.position.set(i ? 6.4 : -6.2, 1, -6.6); m.rotation.y = i ? -0.7 : 0.8; W.parked.add(m); }); }
+  const e = calm ? 1 : Math.min(1, dt * 5); if (GA.new) { GA.pop = calm ? 1 : Math.min(1, GA.pop + dt * 4); const q = GA.pop; GA.new.scale.setScalar(q >= 1 ? 1 : 0.6 + 0.4 * q + Math.sin(q * 3.14) * 0.16); }
+  if (!GA.drag && GA.turn) { const d = Math.atan2(Math.sin(GA.gy - GA.yaw), Math.cos(GA.gy - GA.yaw)); GA.yaw += d * e * 0.7; GA.pitch += (GA.gp - GA.pitch) * e * 0.7; } if (!calm) { W.stand.position.y = 1.35 + Math.sin(now / 900) * 0.035; W.arms.forEach((a, i) => { a.rotation.y = Math.sin(now / 1700 + i * 2) * 0.16; a.rotation.z = Math.sin(now / 2300 + i) * 0.05; }); W.mech.children[8].rotation.y = Math.sin(now / 1300) * 0.3; }
+  const wide = w >= 760, L = wide ? $('gStats').offsetWidth + 30 : 0, Tp = wide ? 60 : $('gStats').offsetTop + $('gStats').offsetHeight, Bt = h - $('gBot').offsetTop - 10, fw = w - L, fh = Math.max(120, h - Tp - Bt), d = 2.05 / (Math.tan(0.279) * Math.min(1, fw / h / 1.0, fh / h * 1.12)), D = Math.min(30, d) * GA.zoom, c = W.gc;
+  c.position.set(Math.sin(GA.yaw) * Math.cos(GA.pitch) * D, 1.25 + Math.sin(GA.pitch) * D, Math.cos(GA.yaw) * Math.cos(GA.pitch) * D); const lim = 10.4; c.position.x = Math.max(-lim, Math.min(lim, c.position.x)); c.position.z = Math.max(-10.6, c.position.z); c.lookAt(0, 1.2, 0); c.setViewOffset(w, h, -L / 2, (Bt - Tp) / 2, w, h); W.r.render(W.gs, c);
+}
+function drawHull(w, h, dh){ // la coque blanche autour de la vitre
+  const o = 14, m = w < 700 ? 12 : 24, t = w < 700 ? 12 : 18, k = w < 700 ? 34 : 86, L = o + m, R = o + w - m, U = o + t, D = o + h - dh + 30, i = Math.min(46, w * 0.04);
+  const win = `M${L + k},${U} Q${o + w / 2},${U - 8} ${R - k},${U} Q${R - 6},${U + 2} ${R},${U + k * 0.8} L${R - i},${D} L${L + i},${D} L${L},${U + k * 0.8} Q${L + 6},${U + 2} ${L + k},${U}Z`;
+  $('body').setAttribute('d', `M0,0H${w + 28}V${h + 28}H0Z ${win}`); $('bevel').setAttribute('d', win); $('strip').setAttribute('d', win);
+  $('glare').setAttribute('d', `M${L + w * 0.1},${U} L${L + w * 0.24},${U} L${L + w * 0.06},${D} L${L},${D} L${L},${U + h * 0.3}Z M${L + w * 0.27},${U} L${L + w * 0.3},${U} L${L + w * 0.12},${D} L${L + w * 0.09},${D}Z`);
+  $('seams').setAttribute('d', w < 700 ? '' : `M0,${U + 4} L${L + 14},${U + 30} M${w + 28},${U + 4} L${R - 14},${U + 30} M0,${h * 0.5} H${L + i * 0.5} M${w + 28},${h * 0.5} H${R - i * 0.5}`);
+  $('look').style.top = (h - dh) * 0.56 + 'px'; $('ask').style.bottom = $('say').style.bottom = dh + 14 + 'px'; $('end').style.bottom = dh - 20 + 'px'; document.querySelectorAll('.sheet').forEach(s => { s.style.bottom = dh + 12 + 'px'; s.style.maxHeight = h - dh - (w < 561 ? 70 : 92) + 'px'; });
+}
+
+/* ==================================================================
+   UI : la console, les ordres sur la carte, les panneaux
+   ================================================================== */
+const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } }, esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const hrs = h => h < 1 ? '<1 h' : Math.round(h) + ' h', sg = n => (n >= 0 ? '+' : '−') + Math.abs(Math.round(n)), hx = n => n + (n === 1 ? ' hex' : ' hexes');
+const SHIP = s => `<svg viewBox="0 0 60 44" aria-hidden="true"><path d="M30 8L56 34 50 40 30 32 10 40 4 34Z" fill="${lookOf(s)}"/><path d="M30 2C35 10 35 28 33 40H27C25 28 25 10 30 2Z" fill="#fff"/><ellipse cx="30" cy="16" rx="2.4" ry="5" fill="#0b3238"/></svg>`;
+const ic = d => `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
+const ICO = {tank:ic('<rect x="5" y="7" width="9" height="19" rx="4.5"/><rect x="18" y="7" width="9" height="19" rx="4.5"/><path d="M5 17h9M18 13h9"/>'), engine:ic('<path d="M10 4h12l3 11H7z"/><path d="M11 19l-2 6M16 19v9M21 19l2 6"/>'), hull:ic('<path d="M16 4l10 4v8c0 6-4 10-10 12C10 26 6 22 6 16V8z"/><path d="M16 9v13"/>'), bay:ic('<path d="M6 7a14 14 0 0019 19"/><path d="M6 7l19 19"/><path d="M16 16l6-6"/><circle cx="24" cy="8" r="2.4"/>'), paint:ic('<rect x="5" y="5" width="18" height="8" rx="2"/><path d="M23 9h4v7H15v4"/><rect x="12.500" y="20" width="5" height="8" rx="1.500"/>'), load:ic('<path d="M4 27h24M7 27V14l9-8 9 8v13"/><path d="M7 14h18M16 6v21"/>'), ship:ic('<path d="M16 3c4 6 4 14 3 22h-6c-1-8-1-16 3-22z"/><path d="M12 15l-9 9 2 3 8-3M20 15l9 9-2 3-8-3"/>')};
+const PROBE = `<svg viewBox="0 0 60 44" aria-hidden="true"><path d="M30 44V24" stroke="#8fdcf5" stroke-width="3" stroke-dasharray="4 3"/><path d="M14 20h32" stroke="#8fdcf5" stroke-width="5"/><circle cx="30" cy="16" r="9" fill="#fff"/><circle cx="30" cy="16" r="4" fill="#0b3238"/><path d="M30 7V1" stroke="#fff" stroke-width="2"/></svg>`;
+const dial = (v, k, col) => { const a = 251 * Math.min(1, Math.max(0, k)); return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="#062a30"/><circle cx="60" cy="60" r="48" fill="none" stroke="#ffffff26" stroke-width="9" stroke-dasharray="251 400" transform="rotate(120 60 60)" stroke-linecap="round"/><circle cx="60" cy="60" r="48" fill="none" stroke="${col}" stroke-width="9" stroke-dasharray="${a.toFixed(0)} 400" transform="rotate(120 60 60)" stroke-linecap="round"/><text x="60" y="73" style="font-size:36px">${v}</text></svg>`; };
+const mineShips = () => S.ships.filter(s => !s.by);
+const shipState = s => s.st === 'lost' ? 'Lost' : s.ask ? 'Needs orders' : s.st === 'dock' ? S.t < s.ready ? 'Refit, ' + hrs(s.ready - S.t) : 'Ready' : s.home ? 'Home in ' + hrs(s.route.length * spec(s).hours) : 'Exploring';
+const UI = {
+  ship:0, armed:null, sheet:null, day:0, routes:[], hi:null,
+  tasks(){ $('tasks').innerHTML = S.todo.map((t, i) => `<div class="task"><input type="checkbox" id="tk${i}" data-i="${i}" aria-label="Done: ${esc(t.txt)}" ${t.done ? 'checked' : ''}><input type="text" id="tx${i}" data-i="${i}" maxlength="60" aria-label="Task ${i + 1}" value="${esc(t.txt)}"><button data-del="${i}" aria-label="Remove ${esc(t.txt)}">×</button></div>`).join(''); $('bAddTask').hidden = S.todo.length >= 6; },
+  open(id){ UI.sheet = UI.sheet === id ? null : id; if (UI.sheet) { S.sel = null; UI.armed = null; } document.querySelectorAll('.sheet').forEach(s => s.hidden = s.id !== UI.sheet); document.querySelectorAll('[data-sheet]').forEach(b => b.setAttribute('aria-expanded', b.dataset.sheet === UI.sheet));
+    const t = UI.sheet === 'shTech'; if (t !== !!UI.held) { UI.held = t; if (t) { UI.spd = S.speed; S.speed = 0; } else S.speed = UI.spd; $('ship').classList.toggle('intech', t); W.size = null; } }, // le temps s'arrête dans Tech comme dans le garage
+  order(){ // l'ordre affiché à côté de l'hexagone choisi
+    const c = S.sel !== null && !S.over && !UI.drag ? S.cells[S.sel] : null; $('order').hidden = !c; $('leadP').setAttribute('d', ''); if (!c) { if (!UI.drag) drawPlan(null, null); return; }
+    let info = '', acts = ''; const k = KINDS[c.kind], fl = mineShips(); let s = S.ships[UI.ship]; if (!s || s.by || s.st === 'lost') s = fl.find(free) || fl.find(x => x.st === 'out') || fl[0]; UI.ship = s.id;
+    const title = c.vis === 2 ? (c.name || k.t) : c.vis && CONFIG.hazard[c.kind] ? k.t : c.vis && c.w > 0 ? 'Unconfirmed' : c.vis && !c.by && c.ring >= CONFIG.lifeFrom ? 'Unlikely spot' : c.vis && c.kind !== 'empty' ? 'Something is there' : c.vis ? 'Clear lane' : 'Unexplored', sub = c.vis === 2 ? (c.name ? k.t + '. ' : '') + k.d : c.vis && CONFIG.hazard[c.kind] ? `${k.d}` : c.by ? `Only ${CREW[c.by].name} can send ships here.` : c.w > 0 ? c.vis ? 'A sensor has read this hex. Only a ship can confirm it.' : 'Nothing has read this hex yet. Send a probe first to see dangers.' : c.ring < CONFIG.lifeFrom ? 'Too close to the station to be the living planet, but good for data and harvest sites.' : 'Ruled out for the living planet.';
+    info = `<h2>${esc(title)}</h2><p>Ring ${c.ring}. ${sub}</p>`; for (const k of S.comets) { const z = k.zone[c.id], h = z ? k.t0 + z[0] * k.h - S.t : 0; if (z && S.t < k.t0 + (z[1] + 1) * k.h) info += `<p class="warn">${h > 0 ? 'An ice comet gets here in ' + hrs(h) : 'An ice comet is passing here now'}.</p>`; } const st = []; if (c.w > 0) st.push(['Chance of life', pct(prob(c))]);
+    if (c.vis === 2 && k.res) { st.push(['Per day', `+${CONFIG.harvYield[c.kind]} ${k.res}`]); if (!c.harv) st.push(['Cost', CONFIG.harvCost + ' ore']); acts += c.harv ? '<button disabled>Harvester running</button>' : S.ore < CONFIG.harvCost ? `<button disabled>A harvester needs ${CONFIG.harvCost} ore</button>` : '<button data-act="harvest">Build a harvester</button>'; }
+    UI.routes = [];
+    if (!c.by && c.id !== DOCK[0] && c.vis < 2) {
+      const a = plan(s, c.id, false), b = plan(s, c.id, true); if (a) UI.routes.push(a); if (a && b && b.risk < a.risk - 0.001) UI.routes.push(b); const d = a ? a.out.length : 0; st.push(['Distance', hx(d)]);
+      if (fl.filter(x => x.st !== 'lost').length > 1) acts += `<div class="chips" role="group" aria-label="Ship">${fl.filter(x => x.st !== 'lost').map(x => `<button data-ship="${x.id}" aria-pressed="${x.id === s.id}">${x.name}<small>${shipState(x)}</small></button>`).join('')}</div>`;
+      const near = UI.routes.filter(p => !p.far);
+      if (s.st === 'lost') acts += '<button disabled>No ship left. Rebuild one in Fleet</button>'; else if (s.st === 'dock' && !free(s)) acts += `<button disabled>${s.name} is refitting, ${hrs(s.ready - S.t)}</button>`;
+      else if (!near.length) acts += `<button disabled>${s.st === 'dock' ? 'Out of range' : 'Not enough fuel to get there and back'}</button>${s.st === 'dock' ? '<button class="line" data-act="garage">Fit bigger tanks in the Garage</button>' : ''}`;
+      else UI.routes.forEach((p, i) => { if (p.far) { acts += `<button disabled>Detour needs ${p.len} fuel, you have ${p.fuel}</button>`; return; } const poor = S.energy < p.energy; acts += `<button data-go="${i}" class="${p.risk > 0.001 ? 'risk' : ''}" ${poor ? 'disabled' : ''}>${UI.routes.length > 1 ? (i ? 'Take the detour' : 'Fly straight') : s.st === 'dock' ? 'Send ' + s.name : 'Redirect ' + s.name}<small>${poor ? 'Not enough energy, needs ' + p.energy : `${p.hits.length ? 'Comet on the way, ' : ''}${p.risk > 0.001 ? Math.round(p.risk * 100) + '% crash risk' : 'No known danger'}, ${Math.round(p.hours)} h${p.energy ? ', ' + p.energy + ' energy' : ''}`}</small></button>`; });
+      const u = near.length ? Math.min(...near.map(p => p.unknown)) : 0; if (u) info += ''; UI.unk = u;
+    }
+    put($('oInfo'), info + (st.length ? `<dl>${st.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : '') + (UI.unk && UI.routes.length ? `<p class="warn">${hx(UI.unk)} on the way ${UI.unk === 1 ? 'is' : 'are'} unknown. ${s.name} will stop and ask if it meets danger.</p>` : '')); put($('oActs'), acts); drawPlan(UI.routes.length ? s : null, c.id, UI.hi); UI.unk = 0;
+    const o = $('order'), v = wp(c, 0.1).project(W.cam), sx = (v.x + 1) / 2 * W.w, sy = (1 - v.y) / 2 * W.h, bw = o.offsetWidth, bh = o.offsetHeight, bot = innerHeight - $('dash').offsetHeight - 12, small = W.w < 561; let px, py;
+    if (small) { px = (W.w - bw) / 2; py = sy > bot - bh - 30 && sy > 108 + bh ? 108 : Math.max(70, bot - bh); } else { px = sx < W.w * 0.55 ? sx + 90 : sx - 90 - bw; px = Math.max(40, Math.min(W.w - bw - 40, px)); py = Math.max(70, Math.min(bot - bh, sy - bh * 0.5)); }
+    o.style.transform = `translate(${px.toFixed(0)}px,${py.toFixed(0)}px)`; const ex = small ? px + bw / 2 : px > sx ? px : px + bw, ey = small ? (py > sy ? py : py + bh) : py + 30, mx = small ? ex : mix(sx, ex, 0.55); $('leadP').setAttribute('d', `M${sx.toFixed(0)},${sy.toFixed(0)} L${mx.toFixed(0)},${ey.toFixed(0)} L${ex.toFixed(0)},${ey.toFixed(0)}`);
+  },
+  fleet(){ // état rapide des vaisseaux et des sondes
+    const p = probeSpec(); put($('fleet'), mineShips().map(s => { const F = 2 * spec(s).range, fuel = s.st === 'dock' ? S.t < s.ready ? 0 : F : s.fuel, c = S.cells[s.pos]; let b = '';
+      if (s.st === 'lost') b = `<button data-f="rebuild" data-id="${s.id}" ${S.ore < CONFIG.rebuild ? 'disabled' : ''}>Rebuild for ${CONFIG.rebuild} ore</button>`; else if (s.st === 'dock') b = `<button data-f="arm" data-id="${s.id}" ${free(s) ? '' : 'disabled'}>Choose a destination</button><button class="line" data-f="garage" data-id="${s.id}">Garage</button>`; else b = `<button class="line" data-f="follow" data-id="${s.id}">${V.follow === s.id ? 'Back to my seat' : 'Fly along'}</button><button class="line" data-f="home" data-id="${s.id}" ${s.home || s.ask ? 'disabled' : ''}>Come home</button><button class="line" data-f="arm" data-id="${s.id}" ${s.ask ? 'disabled' : ''}>Redirect</button>`;
+      return `<li class="ship"><div class="top">${SHIP(s)}<div><b>${s.name}</b><span class="${s.ask || s.st === 'lost' ? 'hot' : 'soft'}">${shipState(s)}${s.st === 'out' && !s.ask ? ', ring ' + c.ring : ''}</span></div>${s.st === 'out' ? `<strong>${s.data}<small>data aboard</small></strong>` : ''}</div>${s.st === 'lost' ? '' : `<div class="fuel"><span>Fuel</span><div class="bar"><i style="width:${fuel / F * 100}%"></i></div><span>${fuel} of ${F}</span></div>`}<div class="row">${b}</div></li>`; }).join(''));
+    put($('rackBox'), `<div class="top">${PROBE}<div><b>Probes</b><span class="soft">${S.rack} of ${CONFIG.rack} ready${S.rack < CONFIG.rack ? ', next in ' + hrs(S.reload - S.t) : ''}</span></div></div><p class="soft">Each one flies ${p.reach} hexes in a straight line, spots dangers and estimates the chance of life.</p><div class="row"><button data-f="probe" ${S.rack && S.energy >= CONFIG.probeCost ? '' : 'disabled'}>Aim a probe, ${CONFIG.probeCost} energy</button></div>`);
+  },
+  tech(){ // l'arbre : on choisit un but, les données s'y versent toutes seules
+    const q = queue(S.goal), k = q[0]; $('tData').innerHTML = `<b>${S.data}</b> data`; $('techT').textContent = k ? `Researching ${TECH[k].name}` : Object.keys(TECH).every(has) ? 'Everything is researched' : 'Choose what to research'; $('techB').hidden = !k; if (k) $('techBi').style.width = (S.prog[k] || 0) / TECH[k].cost * 100 + '%';
+    $('techP').textContent = k ? `${S.prog[k] || 0} of ${TECH[k].cost} data.${q.length > 1 ? ' Then ' + q.slice(1).map(i => TECH[i].name).join(', then ') + '.' : ''} Ships bring data when they come home.` : `Pick any technology. The data your ships bring home goes to it${S.data ? `, starting with the ${S.data} in store` : ''}.`;
+    put($('tree'), '<svg id="treeL" aria-hidden="true"></svg>' + Object.entries(TECH).map(([id, t]) => { const at = q.indexOf(id), st = has(id) ? 'done' : at === 0 ? 'now' : at > 0 ? 'path' : t.needs.every(has) ? 'open' : 'later', p = S.prog[id] || 0; return `<button class="tn ${st}" id="tn_${id}" data-tech="${id}" style="grid-column:${t.col};grid-row:${t.row}" ${st === 'done' ? 'disabled' : ''}><i>${ICO[t.icon]}</i><span><b>${t.name}</b>${t.t}<small>${st === 'done' ? 'Done' : at > 0 ? `Step ${at + 1}, ${t.cost} data` : p ? `${p} of ${t.cost} data` : t.cost + ' data'}</small></span></button>`; }).join(''));
+    const L = $('treeL'), box = $('tree'); const d = Object.entries(TECH).sort((a, b) => q.includes(a[0]) - q.includes(b[0])).flatMap(([id, t]) => t.needs.map(n => { const a = $('tn_' + n), b = $('tn_' + id), x1 = a.offsetLeft + a.offsetWidth, y1 = a.offsetTop + a.offsetHeight / 2, x2 = b.offsetLeft, y2 = b.offsetTop + b.offsetHeight / 2, m = (x1 + x2) / 2; return `<path class="${has(n) ? has(id) ? 'done' : 'ready' : ''}${q.includes(id) ? ' path' : ''}" d="M${x1},${y1} H${m} V${y2} H${x2}"/>`; })).join(''); if (L._d !== d) { L._d = d; L.innerHTML = d; L.setAttribute('width', box.scrollWidth); L.setAttribute('height', box.scrollHeight); }
+  },
+  nav(){ // les trois sections : laquelle est ouverte, et son état en un mot
+    const at = GA.on ? 'garage' : UI.sheet === 'shTech' ? 'tech' : 'map', fl = mineShips(), out = fl.filter(s => s.st === 'out').length, k = queue(S.goal)[0], all = Object.keys(TECH).every(has);
+    document.querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-current', b.dataset.sec === at ? 'page' : 'false'));
+    put($('nMap'), fl.some(s => s.ask) ? 'Orders<em> needed</em>' : `${out}<em> ${out === 1 ? 'ship' : 'ships'}</em> out`); put($('nGar'), S.fresh ? 'New part' : `${fl.filter(s => s.st === 'dock').length}/${fl.length}<em> docked</em>`); put($('nTech'), k ? `${Math.floor((S.prog[k] || 0) / TECH[k].cost * 100)}%<em> of ${TECH[k].name}</em>` : all ? 'All done' : `${S.data} data`);
+    $('kTech').classList.toggle('ping', !S.goal && !all && S.tip > 1 && S.data > 0 && at !== 'tech'); $('kFleet').classList.toggle('ping', S.fresh);
+  },
+  garage(){ // le garage : vaisseau, qualités, catégories, modules
+    UI.nav();
+    const s = S.ships[GA.ship], cap = maxLoad(), cur = spec(s), pm = GA.pre !== null && GA.cat !== 'paint' ? {...s.mods, [GA.cat]:GA.pre} : s.mods, nx = spec(s, pm), l0 = load(s.mods), l1 = load(pm);
+    put($('gTabs'), mineShips().map(x => `<button data-ship="${x.id}" aria-pressed="${x === s}">${x.name}</button>`).join('')); $('gOre').innerHTML = `<b>${Math.floor(S.ore)}</b> ore`;
+    const st = [['Range', x => x.range, 14, x => x.range + ' hexes', 1], ['Speed', x => 24 / x.hours, 27, x => Math.round(24 / x.hours) + ' hexes a day', 1], ['Protection', x => 1 - x.armor, 0.8, x => Math.round(CONFIG.hazard.belt * x.armor * 100) + '% crash in asteroids', 1], ['Stealth', x => 16 - x.noise, 14, x => '+' + x.noise + ' noise per launch', 1]];
+    const extra = nx.claw ? '+6 ore per asteroid zone or wreck' : nx.scan ? 'Reads two hexes around' : nx.vault ? '+50% data, safe in a crash' : 'Bay is empty';
+    put($('gStats'), `<h2>${s.name}</h2><p class="${s.st === 'lost' ? 'hot' : ''}">${s.st === 'out' ? `Out exploring, ring ${S.cells[s.pos].ring}. Come back when it is docked to change parts.` : s.st === 'lost' ? 'Lost in space. Rebuilding brings it back with its parts.' : 'In the hangar'}</p>${s.st === 'lost' ? `<button data-g="rebuild" ${S.ore < CONFIG.rebuild ? 'disabled' : ''}>Rebuild for ${CONFIG.rebuild} ore</button>` : ''}<div class="load ${l1 > cap ? 'over' : ''}"><span>Load</span><div>${Array.from({length:Math.max(cap, l1)}, (_, i) => `<i class="${i < Math.min(l0, l1) ? 'on' : i < l1 ? 'new' : i < l0 ? 'gone' : ''}${i >= cap ? ' bad' : ''}"></i>`).join('')}</div><b>${l1} of ${cap}</b></div>` + st.map(([n, f, mx, t]) => { const x = Math.max(0.04, f(cur) / mx) * 100, y = Math.max(0.04, f(nx) / mx) * 100, up = y > x + 0.1, dn = y < x - 0.1; return `<div class="sb"><span>${n}</span><em class="${up ? 'up' : dn ? 'dn' : ''}">${t(nx)}</em><div><i style="width:${Math.min(x, y)}%"></i>${up || dn ? `<i class="${up ? 'up' : 'dn'}" style="width:${Math.abs(y - x)}%"></i>` : ''}</div></div>`; }).join('') + `<div class="sb"><span>Bay</span><em class="${pm.bay !== s.mods.bay ? 'up' : ''}">${extra}</em></div>`);
+    put($('gCats'), Object.entries({...MODS, paint:{name:'Paint'}}).map(([k, m]) => `<button data-cat="${k}" aria-pressed="${GA.cat === k}">${ICO[k]}<span><b>${m.name}</b><small>${k === 'paint' ? PAINT[s.paint][0] : m.list[s.mods[k]].name}</small></span></button>`).join(''));
+    put($('gMods'), GA.cat === 'paint' ? PAINT.map(([n, c], i) => `<button class="sw" data-paint="${i}" aria-pressed="${s.paint === i}"><i style="background:${c}"></i>${n}</button>`).join('') : MODS[GA.cat].list.map((x, i) => { const f = fitState(s, GA.cat, i), [txt, ok] = {on:['Fitted', 0], own:['Fit it', 1], buy:[`Install for ${x.ore} ore`, 1], poor:[`Needs ${x.ore} ore`, 0], heavy:[`Too heavy by ${load({...s.mods, [GA.cat]:i}) - cap}`, 0], away:['Ship is not docked', 0], locked:[`Research ${x.tech ? TECH[x.tech].name : ''}`, 2]}[f]; return `<div class="mod ${f}${GA.pre === i ? ' sel' : ''}" data-i="${i}"><b>${x.name}</b><p>${x.t}</p><span class="w">${x.w ? 'Load ' + x.w : 'No load'}</span><button data-fit="${i}" class="${ok === 2 ? 'line' : ''}" ${ok ? '' : 'disabled'}>${txt}</button></div>`; }).join(''));
+  },
+  draw(){
+    if (GA.on) UI.garage(); // la console reste à jour dans le garage
+    const r = rates(), fl = mineShips(), over = !!S.over; if (UI.day !== day()) { UI.day = day(); UI.tasks(); }
+    $('vDay').textContent = 'Day ' + day(); $('vHour').textContent = String(Math.floor(S.t % 24)).padStart(2, '0') + ':00'; document.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', S.speed == b.dataset.sp));
+    put($('gauges'), [['Energy', Math.ceil(S.energy), S.energy / 200, S.energy < 40 ? '#ff6f59' : '#ffd35c', sg(r.energy) + ' a day', S.energy < 40], ['Ore', Math.floor(S.ore), S.ore / 120, '#e3c3a6', sg(r.ore) + ' a day'], ['Hull', S.hull, S.hull / 100, S.hull < 40 ? '#ff6f59' : '#8fdcf5', 'of 100', S.hull < 40], ['Noise', Math.floor(S.noise), S.noise / 100, '#ff6f59', 'raid at 100', S.noise > 80]].map(([n, v, k, c, s, low]) => `<div class="g${low ? ' low' : ''}">${dial(v, k, c)}<b>${n}<em>${v}</em></b><span>${s}</span></div>`).join(''));
+    put($('bays'), fl.map(s => `<button class="bay${free(s) || s.st === 'out' ? '' : ' out'}${s.ask ? ' ask' : ''}" data-bay="${s.id}" id="bay${s.id}" aria-pressed="${(GA.on ? GA.ship : UI.armed) === s.id}">${SHIP(s)}<b>${s.name}</b><span>${UI.armed === s.id ? 'Pick a hex' : shipState(s)}</span></button>`).join('') + `<button class="bay${S.rack ? '' : ' out'}" data-bay="probe" id="bayP" aria-pressed="${UI.armed === 'probe'}">${PROBE}<b>Probe</b><span>${UI.armed === 'probe' ? 'Pick a way' : S.rack ? S.rack + ' ready' : 'In ' + hrs(S.reload - S.t)}</span></button>`);
+    if (GA.on) return; $('ship').classList.toggle('raid', !!S.raid && !over); $('ship').classList.toggle('side', !!UI.sheet && UI.sheet !== 'shTech'); $('raid').hidden = !S.raid || over; if (S.raid) { put($('raidTxt'), S.raid.shield ? `Raiders in ${hrs(S.raid.at - S.t)}. Shields are up.` : `Raiders in ${esc(hrs(S.raid.at - S.t))}: −${S.raid.dmg} hull${S.cells.some(c => c.harv) ? ' and a harvester' : ''}`); $('bShield').hidden = S.raid.shield; $('bShield').textContent = `Raise shields, ${CONFIG.shieldCost} energy`; $('bShield').disabled = S.energy < CONFIG.shieldCost; }
+    const q = fl.find(s => s.ask); $('ask').hidden = !q || over; if ((q ? q.id : null) !== (UI.asking ?? null)) { UI.asking = q ? q.id : null; if (q && !UI.drag && !over) { if (UI.back === undefined) UI.back = [V.follow, V.goOver]; V.follow = q.id; V.goOver = 0; S.sel = null; } else if (!q && UI.back !== undefined) { V.follow = UI.back[0]; V.goOver = UI.back[1]; if (V.follow === null) { V.goAz = MID[0]; V.fwd = W.fwd; } UI.back = undefined; } } /* la caméra va voir le vaisseau qui appelle, puis revient */ if (q) { const c = S.cells[q.ask.cell]; put($('askT'), `<b>${q.name}</b> ${q.ask.type === 'wreck' ? 'found a wreck. We can only do one thing.' : q.ask.type === 'comet' ? 'stopped. An ice comet is about to cross our path, captain.' : `stopped in ring ${S.cells[q.pos].ring}. ${KINDS[c.kind].t} ahead, captain.`}${q.data && q.ask.type !== 'wreck' ? ` ${q.data} data aboard.` : ''}`); put($('askB'), options(q).map(([k, t]) => `<button data-ans="${k}" data-id="${q.id}" class="${k === 'push' ? 'risk' : ''}">${t}</button>`).join('')); }
+    $('say').textContent = S.log[S.log.length - 1] || ''; $('say').hidden = over || !$('ask').hidden || UI.sheet === 'shTech' || (W.w < 561 && (S.sel !== null || !!UI.sheet));
+    const b = best(), done = S.todo.filter(t => t.done).length; UI.nav(); $('kT').textContent = done + '/' + S.todo.length; $('kTodo').classList.toggle('ping', S.boost && UI.sheet !== 'shTodo'); $('kP').textContent = S.score[0];
+    if (UI.sheet === 'shFleet') UI.fleet(); if (UI.sheet === 'shTech') UI.tech();
+    $('todoNote').textContent = `Each finished task gives the station +${CONFIG.taskEnergy} energy and you 1 point, ${CONFIG.taskMax} a day at most.` + (S.todo.length < CONFIG.taskMax ? ` List at least ${CONFIG.taskMax} tasks to earn a boost.` : ' Finish the list for a boost.'); $('boost').hidden = !S.boost || over;
+    put($('crew'), CREW.map((c, i) => [c, i, S.score[i]]).sort((a, b) => b[2] - a[2]).map(([c, i, p]) => { const m = S.mates[i - 1]; return `<li class="mate"><i style="background:${c.color}"></i><div><b>${c.name}</b><br><span class="soft">List ${m ? m.done + '/3' : done + '/' + S.todo.length} today</span></div><strong>${p}<small>points</small></strong>${m ? `<button class="line" data-bear="${i}" ${m.due || S.t < m.bear || S.energy < CONFIG.bearingCost ? 'disabled' : ''}>${m.due ? 'Bearing in ' + hrs(m.due - S.t) : S.t < m.bear ? 'Next bearing in ' + hrs(m.bear - S.t) : `Ask for a bearing, ${CONFIG.bearingCost} energy`}</button>` : ''}</li>`; }).join(''));
+    put($('clues'), S.clues.slice().reverse().map(c => `<li>${c.by === null ? '' : `<b style="color:${CREW[c.by].color}">${CREW[c.by].name}:</b> `}${esc(c.txt)}</li>`).join(''));
+    $('bRepair').textContent = S.hull >= CONFIG.hull ? 'Hull is intact' : `Repair ${CONFIG.repairHull} hull for ${CONFIG.repairCost} ore`; $('bRepair').disabled = over || S.hull >= CONFIG.hull || S.ore < CONFIG.repairCost;
+    // où regarde le capitaine
+    const near = [0, 1, 2].map(i => Math.cos((V.goAz ?? V.az) - MID[i])), f = near.indexOf(Math.max(...near)), all = V.goOver > 0.5, fo = V.follow !== null ? S.ships[V.follow] : null; W.face = f; $('whereT').textContent = all ? 'Whole system' : fo ? 'Aboard ' + fo.name : f ? CREW[f].name + '’s sector' : 'Your sector';
+    $('bBest').innerHTML = `Best chance <b>${pct(prob(b))}</b>, ring ${b.ring}`; $('bBest').hidden = over || !S.cells.some(c => c.w > 0 && c.vis === 1); $('where').hidden = $('sys').hidden = over; $('sys').textContent = all || fo ? 'Back to my seat' : 'Whole system';
+    const side = d => [0, 1, 2].find(i => i !== f && Math.sin(MID[i] - MID[f]) * d > 0), L = side(-1), Rr = side(1); W.L = L; W.R = Rr; const nm = i => i ? CREW[i].name : 'My sector', dot = i => `<i style="background:${CREW[i].color}"></i>`; put($('lkL'), `<svg viewBox="0 0 14 14"><path d="M9 1L3 7l6 6"/></svg>${dot(L)}${nm(L)}`); put($('lkR'), `${nm(Rr)}${dot(Rr)}<svg viewBox="0 0 14 14"><path d="M5 1l6 6-6 6"/></svg>`); $('look').hidden = all || !!fo || over || (W.w < 1000 && !!UI.sheet) || UI.sheet === 'shTech' || (W.w < 561 && S.sel !== null);
+    $('end').hidden = !over; if (over) { const o = S.over, top = Math.max(...S.score), who = CREW.filter((_, i) => S.score[i] === top).map(c => c.name); $('end').classList.toggle('won', o.won); $('endT').textContent = o.won ? 'You found a living planet' : o.why === 'raid' ? 'The station was destroyed' : 'The station ran out of energy';
+      $('endP').textContent = (o.won ? `${o.ship} reached it on day ${day()}. ` : `The crew held for ${day()} days. The best remaining hex had a ${pct(prob(b))} chance. ${o.why === 'raid' ? 'Next time, raise shields before raiders arrive.' : 'Next time, build harvesters on gas giants early.'} `) + (who.length > 1 ? `Best commanders: ${who.join(' and ')}.` : `Best commander: ${who[0]}.`); put($('rank'), CREW.map((c, i) => `<span style="--c:${c.color}">${c.name}<b>${S.score[i]}</b></span>`).join('')); }
+  }
+};
+const TUNE = [['secPerDay','Seconds per game day',10,120,5],['drain','Energy used per day',5,60,1],['drainGrowth','Extra energy each day',0,15,1],['load','Load a ship can carry',2,12,1],['probeCost','Probe cost (energy)',0,25,1],['taskEnergy','Energy per finished task',0,25,1],['harvCost','Harvester cost (ore)',5,60,5],...(COMETS ? [['cometEvery','Hours between comets',6,80,2]] : []),['raidDamage','First raid damage',0,80,2],['pixel','Pixel size (1 = smooth)',1,5,0.5]];
+function orderGo(i){ const p = UI.routes[i], s = S.ships[UI.ship]; if (!p || !send(s, S.sel, i === 1)) return; begin(); V.shake = 1; S.sel = null; UI.armed = null; UI.hi = null; say(`${s.name} is on its way.`); tip(2, `${s.name} is on its way. Data counts only once it is home. Meanwhile, tap the gas giant near the station and build a harvester.`); }
+function openGarage(id, cat){ if (S.over) return; if (UI.sheet) UI.open(UI.sheet); S.sel = null; UI.armed = null; beam(null); if (id !== undefined) GA.ship = id; else if (!S.ships[GA.ship] || S.ships[GA.ship].by) GA.ship = 0; if (cat) GA.cat = cat; GA.on = true; GA.pre = null; GA.turn = true; [GA.gy, GA.gp] = ANG[GA.cat]; GA.yaw = GA.gy - 1.1; GA.zoom = 1; GA.size = null; GA.speed = S.speed; S.speed = 0; S.fresh = false; $('ship').classList.add('ingarage'); $('garage').hidden = false; UI.garage(); }
+function closeGarage(){ GA.on = false; $('garage').hidden = true; $('ship').classList.remove('ingarage'); S.speed = GA.speed; W.size = null; UI.ship = GA.ship; W.r.shadowMap.enabled = false; UI.draw(); }
+function section(k){ // passer d'une section de la console à l'autre
+  if (k === 'garage') { if (!GA.on) openGarage(); return; } if (GA.on) closeGarage(); if (k === 'tech') { if (UI.sheet !== 'shTech') UI.open('shTech'); } else if (UI.sheet) UI.open(UI.sheet); UI.draw();
+}
+function bindGarage(){
+  const g = (sel, f) => $('garage').addEventListener('click', e => { const b = e.target.closest(sel); if (b && !b.disabled) f(b, e); }), show = () => { GA.turn = true; [GA.gy, GA.gp] = ANG[GA.cat]; GA.zoom = 1; };
+  g('[data-ship]', b => { GA.ship = +b.dataset.ship; GA.pre = null; UI.garage(); }); g('[data-cat]', b => { GA.cat = b.dataset.cat; GA.pre = null; show(); $('gMods').scrollLeft = 0; UI.garage(); }); g('[data-paint]', b => { S.ships[GA.ship].paint = +b.dataset.paint; UI.garage(); }); g('[data-g]', () => { rebuild(S.ships[GA.ship]); UI.garage(); });
+  g('.mod', (b, e) => { const i = +b.dataset.i, x = MODS[GA.cat].list[i], s = S.ships[GA.ship]; if (e.target.closest('[data-fit]:not(:disabled)')) { if (fitState(s, GA.cat, i) === 'locked') { closeGarage(); UI.open('shTech'); aim(x.tech); UI.tech(); return; } if (install(s, GA.cat, i)) { GA.pre = null; GA.key = GA.key[0]; } } else GA.pre = s.mods[GA.cat] === i ? null : i; show(); UI.garage(); });
+  $('gMods').addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest('.mod'); if (!b) return; const i = +b.dataset.i, p = S.ships[GA.ship].mods[GA.cat] === i ? null : i; if (GA.pre !== p) { GA.pre = p; $('gMods').querySelectorAll('.mod').forEach(m => m.classList.toggle('sel', +m.dataset.i === p)); } });
+  $('gMods').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { GA.pre = null; UI.garage(); } }); $('gX').onclick = closeGarage;
+  const st = $('gStage'); let o = null; st.onpointerdown = e => { st.setPointerCapture(e.pointerId); o = [e.clientX, e.clientY]; GA.drag = true; GA.turn = false; }; st.onpointermove = e => { if (!o) return; GA.yaw -= (e.clientX - o[0]) * 0.008; GA.pitch = Math.max(0.02, Math.min(1.1, GA.pitch + (e.clientY - o[1]) * 0.005)); o = [e.clientX, e.clientY]; }; st.onpointerup = st.onpointercancel = () => { o = null; GA.drag = false; }; st.onwheel = e => { e.preventDefault(); GA.zoom = Math.max(0.6, Math.min(1.5, GA.zoom * (e.deltaY > 0 ? 1.07 : 0.94))); };
+}
+function restart(){ newGame(); GA.ship = 0; GA.key = GA.pk = null; W.key.intensity = 0.12; W.sig = {}; W.trk = W.planK = W.rng = W.berthK = W.cometK = null; W.models.clear(); W.ships.clear(); W.fleet = {}; wipe(W.labels); Object.assign(V, {goAz:MID[0], goOver:0, zoom:1, follow:null}); UI.armed = null; UI.ship = 0; UI.day = 0; if (UI.sheet) UI.open(UI.sheet); UI.draw(); }
+function rayAt(x, y){ if (document.elementFromPoint(x, y) !== view) return null; const ray = W.ray ??= new T.Raycaster(); ray.setFromCamera({x:x / W.w * 2 - 1, y:1 - y / W.h * 2}, W.cam); return ray; }
+function cellAt(x, y){ const ray = rayAt(x, y); if (!ray) return null; const h = ray.intersectObject(W.tiles)[0], m = ray.intersectObjects(W.models.children, true).find(q => q.object.isMesh); if (m) { let o = m.object; while (o.userData.i === undefined && o.parent) o = o.parent; if (o.userData.i !== undefined) return S.cells[o.userData.i]; } return h ? S.cells[h.instanceId] : null; }
+function angAt(x, y){ const ray = rayAt(x, y), p = new T.Vector3(); if (!ray || !ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), p)) return null; const d = Math.atan2(Math.sin(Math.atan2(p.z, p.x) - MID[0]), Math.cos(Math.atan2(p.z, p.x) - MID[0])); return MID[0] + Math.max(-1.02, Math.min(1.02, d)); }
+function shoot(a){ if (a === null) return; if (fire(a)) { begin(); V.shake = 0.6; say('Probe away.'); } else say(S.rack ? 'Not enough energy for a probe.' : 'No probe ready yet.'); UI.armed = null; beam(null); }
+function arm(k){ if (UI.sheet) UI.open(UI.sheet); S.sel = null; UI.armed = UI.armed === k ? null : k; if (UI.armed === null) return; if (k !== 'probe') UI.ship = k; if (V.goOver < 0.5 && !(V.follow === k)) { V.follow = null; V.goAz = MID[0]; V.fwd = W.fwd; } say(k === 'probe' ? 'Pick a direction for the probe.' : `Pick a hex inside the white range line for ${S.ships[k].name}.`); }
+function bindUI(){
+  $('ship').append($('ask'));
+  const on = (id, sel, f) => $(id).addEventListener('click', e => { const b = e.target.closest(sel); if (b && !b.disabled) f(b); });
+  on('order', '[data-act]', b => { const c = S.cells[S.sel]; if (b.dataset.act === 'harvest' && harvest(c)) begin(); if (b.dataset.act === 'garage') openGarage(UI.ship, 'tank'); }); on('order', '[data-ship]', b => UI.ship = +b.dataset.ship); on('order', '[data-go]', b => orderGo(+b.dataset.go)); $('oX').onclick = () => S.sel = null;
+  $('order').addEventListener('pointerover', e => { const b = e.target.closest('[data-go]'); UI.hi = b ? +b.dataset.go : null; }); $('order').addEventListener('pointerleave', () => UI.hi = null);
+  on('ask', '[data-ans]', b => answer(S.ships[+b.dataset.id], b.dataset.ans)); on('speed', '[data-sp]', b => { if (!S.over) { S.speed = +b.dataset.sp; if (S.speed) S.begun = true; } }); on('keys', '[data-sheet]', b => { if (GA.on) closeGarage(); UI.open(b.dataset.sheet); }); document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => UI.open(UI.sheet));
+  on('shFleet', '[data-f]', b => { const s = S.ships[+b.dataset.id], k = b.dataset.f; if (k === 'rebuild') rebuild(s); if (k === 'home' && recall(s)) say(`${s.name} is coming home with ${s.data} data.`); if (k === 'arm') arm(s.id); if (k === 'garage') openGarage(s.id); if (k === 'probe') arm('probe'); if (k === 'follow') { V.follow = V.follow === s.id ? null : s.id; V.goOver = 0; V.zoom = 1; if (V.follow === null) V.goAz = MID[0]; } });
+  on('shTech', '[data-tech]', b => { if (aim(b.dataset.tech) && !S.begun) { S.begun = true; UI.spd = UI.spd || 1; } UI.tech(); }); on('tabs', '[data-sec]', b => { const k = b.dataset.sec, home = k === 'map' && !GA.on && !UI.sheet; section(k); if (home) seatBack(); }); bindGarage(); on('crew', '[data-bear]', b => { if (askBearing(S.mates[+b.dataset.bear - 1])) begin(); });
+  const seatBack = () => { V.follow = null; V.goOver = 0; V.zoom = 1; V.fwd = W.fwd; V.goAz = MID[0]; }; $('lkL').onclick = () => { V.goAz = MID[W.L]; S.sel = null; }; $('lkR').onclick = () => { V.goAz = MID[W.R]; S.sel = null; }; $('sys').onclick = () => { if (V.goOver > 0.5 || V.follow !== null) seatBack(); else { seatBack(); V.goOver = 1; } }; $('bBest').onclick = () => { if (UI.sheet) UI.open(UI.sheet); const c = best(), [x, z] = pos(c); S.sel = c.id; if (V.goOver < 0.5) { V.follow = null; V.goAz = Math.atan2(z, x); V.fwd = Math.max(W.fwd, Math.hypot(x, z) - W.seat * 0.25); } };
+  $('tasks').onchange = e => { if (e.target.type === 'checkbox') tick(+e.target.dataset.i, e.target.checked); }; $('tasks').oninput = e => { if (e.target.type === 'text') { S.todo[+e.target.dataset.i].txt = e.target.value; saveTasks(); } }; on('tasks', '[data-del]', b => { if (S.todo.length > 1) { S.todo.splice(+b.dataset.del, 1); saveTasks(); UI.tasks(); } });
+  $('bAddTask').onclick = () => { S.todo.push({txt:'New task', done:false}); if (!S.boosted) S.boost = false; saveTasks(); UI.tasks(); const f = $('tx' + (S.todo.length - 1)); f.focus(); f.select(); }; on('boost', '[data-boost]', b => boost(b.dataset.boost)); $('bShield').onclick = shield; $('bRepair').onclick = repair; $('bAgain').onclick = $('bRestart').onclick = restart; $('bReveal').onclick = () => S.reveal = !S.reveal;
+  put($('tune'), TUNE.map(([k, l, a, b, s]) => `<label class="tune" for="tu_${k}"><span>${l}</span><b id="tv_${k}">${CONFIG[k] ?? CONFIG.comet.every}</b><input type="range" id="tu_${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${CONFIG[k] ?? CONFIG.comet.every}"></label>`).join('')); $('tune').oninput = e => { const k = e.target.dataset.k; if (k === 'cometEvery') { CONFIG.comet.every = +e.target.value; S.nextComet = Math.min(S.nextComet, S.t + CONFIG.comet.every); } else CONFIG[k] = +e.target.value; $('tv_' + k).textContent = +e.target.value; };
+  // glisser un vaisseau ou une sonde depuis la console. Les événements sont sur le parent, qui ne change jamais
+  const G = $('bays'), stop = () => { UI.drag = UI.press = null; $('ghost').hidden = $('aim').hidden = true; beam(null); };
+  G.onpointerdown = e => { if (GA.on) { UI.skip = false; return; } const b = e.target.closest('.bay'); if (!b || b.classList.contains('out') || S.over) return; UI.skip = false; UI.press = {x:e.clientX, y:e.clientY, k:b.dataset.bay === 'probe' ? 'probe' : +b.dataset.bay, id:e.pointerId}; };
+  addEventListener('pointermove', e => { const P = UI.press; if (!P || P.id !== e.pointerId) return; if (!UI.drag && Math.hypot(e.clientX - P.x, e.clientY - P.y) > 8) { UI.drag = true; UI.armed = null; arm(P.k); $('ghost').innerHTML = P.k === 'probe' ? PROBE : SHIP(S.ships[P.k]); } if (!UI.drag) return;
+    const x = e.clientX, y = e.clientY - (e.pointerType === 'touch' ? 46 : 0), a = $('aim'); $('ghost').hidden = false; $('ghost').style.transform = `translate(${x - 30}px,${y - 22}px)`; let t = '', bad = false;
+    if (P.k === 'probe') { P.a = angAt(x, y); beam(P.a); if (P.a !== null) t = `${probeSpec().reach} hexes, ${CONFIG.probeCost} energy`; } else { const c = cellAt(x, y), s = S.ships[P.k]; P.c = c; UI.routes = []; if (c) { if (c.by) { bad = true; t = CREW[c.by].name + '’s sector'; } else if (c.vis === 2) { bad = true; t = 'Already explored'; } else { const p = plan(s, c.id, false), q = plan(s, c.id, true); if (p) { UI.routes = [p]; if (q && !q.far && q.risk < p.risk - 0.001) UI.routes.push(q); bad = UI.routes.every(r => r.far); t = bad ? `${hx(p.out.length)}, out of range` : p.risk > 0.001 ? `${hx(p.out.length)}, ${Math.round(p.risk * 100)}% crash risk` : `${hx(p.out.length)}, ${p.unknown ? p.unknown + ' unknown' : 'no known danger'}`; } } } drawPlan(UI.routes.length ? s : null, c ? c.id : null, null); }
+    a.hidden = !t; a.classList.toggle('no', bad); a.textContent = t; a.style.transform = `translate(${Math.max(8, Math.min(W.w - a.offsetWidth - 8, x - a.offsetWidth / 2))}px,${y - 74}px)`; });
+  addEventListener('pointerup', e => { const P = UI.press; if (!P || P.id !== e.pointerId) return; if (UI.drag) { UI.skip = true; stop(); if (P.k === 'probe') shoot(P.a ?? null); else { UI.armed = null; if (P.c) S.sel = P.c.id; } UI.armed = null; } else stop(); }); addEventListener('pointercancel', () => { if (UI.press) { stop(); UI.armed = null; } });
+  G.onclick = e => { const b = e.target.closest('.bay'); if (UI.skip) { UI.skip = false; return; } if (!b || S.over) return; if (GA.on) { if (b.dataset.bay !== 'probe') { GA.ship = +b.dataset.bay; GA.pre = null; UI.draw(); return; } closeGarage(); } if (b.classList.contains('out')) { if (UI.sheet !== 'shFleet') UI.open('shFleet'); return; } const k = b.dataset.bay === 'probe' ? 'probe' : +b.dataset.bay; if (k !== 'probe' && S.ships[k].st === 'out') { V.follow = k; V.goOver = 0; V.zoom = 1; S.sel = null; if (UI.sheet !== 'shFleet') UI.open('shFleet'); return; } arm(k); };
+  // tourner la tête, avancer, zoomer
+  const P = new Map(); let moved = 0, pinch = 0; const zoom = k => V.zoom = Math.min(1.6, Math.max(0.3, V.zoom * k)); view.onpointerdown = e => { view.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) moved = 0; pinch = 0; view.classList.add('drag'); };
+  const turn = (dx, dy) => { if (V.follow !== null) { V.fwd = Math.hypot(V.x, V.z); V.follow = null; } V.goAz = null; V.az -= dx * 1.9 / Math.max(500, W.w); V.fwd = Math.min(24, Math.max(-2, V.fwd + dy * 0.0021 * V.d)); };
+  view.onpointermove = e => { const o = P.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; P.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy); if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; } else if (moved > 6) turn(dx, dy); };
+  view.onpointercancel = e => P.delete(e.pointerId); view.onpointerup = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); view.classList.remove('drag'); if (moved > 6 || S.over) return; if (UI.armed === 'probe') { shoot(angAt(e.clientX, e.clientY)); return; } const c = cellAt(e.clientX, e.clientY); S.sel = c ? c.id : null; UI.armed = null; if (UI.sheet) UI.open(UI.sheet); if (c) S.sel = c.id; };
+  view.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.08 : 0.93); }, {passive:false});
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { V.mx = e.clientX / innerWidth * 2 - 1; V.my = e.clientY / innerHeight * 2 - 1; if (!P.size && !UI.drag) beam(UI.armed === 'probe' ? angAt(e.clientX, e.clientY) : null); } });
+  addEventListener('keydown', e => { if (e.target.matches('input') || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); if (GA.on) { if (k === 'escape' || k === 'g') closeGarage(); if (k === 't') section('tech'); return; } if (UI.held && !['t', 'g', 'f', 'escape'].includes(k)) return; const m = {arrowleft:[60,0],q:[60,0],a:[60,0],arrowright:[-60,0],d:[-60,0],arrowup:[0,60],z:[0,60],w:[0,60],arrowdown:[0,-60],s:[0,-60]}[k]; if (m) turn(...m); if (k === 'm') $('sys').click(); if (k === 'f') UI.open('shFleet'); if (k === 'g') openGarage(); if (k === 't') UI.open('shTech'); if (k === 'p' && S.rack) arm('probe'); if (k === 'escape') { S.sel = null; UI.armed = null; beam(null); if (UI.sheet) UI.open(UI.sheet); } if (k === ' ' && !e.target.closest('button,summary')) { e.preventDefault(); if (!S.over) { S.speed = S.speed ? 0 : 1; S.begun = true; } } });
+}
+
+/* ==================================================================
+   LOOP : avancer les règles, puis dessiner
+   ================================================================== */
+let last = 0, uiAt = -1e9;
+function frame(now){ const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (S.speed && !S.over) step(dt * S.speed * 24 / CONFIG.secPerDay); render(now, dt); requestAnimationFrame(frame); }
+function render(now, dt){
+  if (GA.on) { renderGarage(now, dt); if (now - uiAt > 120) { uiAt = now; UI.draw(); } return; }
+  if (W.hull !== S.hull || W.boom !== (S.boom || 0)) { if (W.hull > S.hull || W.boom < (S.boom || 0)) V.shake = 2; W.hull = S.hull; W.boom = S.boom || 0; }
+  syncWorld(); camera(dt); syncShips();
+  if (!calm) { W.radar.rotation.y += dt * 0.5; W.beacon.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(now / 420)); W.sky.rotation.y += dt * 0.002; W.pickSpin.rotation.z += dt * 0.7; W.models.traverse(o => { if (o.userData.spin) o.rotation.y += dt * o.userData.spin; if (o.userData.bob !== undefined) o.position.y = 0.85 + Math.sin(now / 500 + o.userData.bob) * 0.06; }); }
+  W.r.render(W.scene, W.cam); if (now - uiAt > 120) { uiAt = now; UI.draw(); } UI.order();
+}
+function start(saved){
+  if (!T) { $('say').textContent = 'The 3D library did not load. Check your connection and reload.'; return; }
+  newGame(); if (saved && saved.v === 5 && saved.S) { S = saved.S; geometry(); if (saved.cfg) Object.assign(CONFIG, saved.cfg); }
+  if (!COMETS) { S.comets = []; S.ships.forEach(x => { if (x.ask && x.ask.type === 'comet') { x.ask = null; x.leg = S.t; } }); } // une partie en cours perd aussi ses comètes
+  buildWorld(); bindUI(); UI.draw(); requestAnimationFrame(frame);
+}
+window.LongOrbit = {CONFIG, V, UI, W, get S(){ return S; }, get DOCK(){ return DOCK; }, get MID(){ return MID; }, KINDS, newGame, step, plan, send, fire, free, best, prob, options, answer, aim, install, GA, harvest, dist, spec, danger, restart, enter};
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({v:5, S:GA.on ? {...S, speed:GA.speed} : UI.held ? {...S, speed:UI.spd} : S, cfg:CONFIG}));
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+}
+</script>
+</body>
+</html>

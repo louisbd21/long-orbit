@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Long Orbit online: replay test</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 20px; background: #0b1420; color: #e6eef6; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  p { margin: 0 0 24px; color: #a9bccd; }
+  ul { list-style: none; margin: 0 0 24px; padding: 0; }
+  li { display: grid; grid-template-columns: 56px 1fr; padding: 10px 0; border-top: 1px solid #1d2f40; }
+  li b { color: #7fe0b0; } li.bad b { color: #ffb38a; }
+  li small { grid-column: 2; color: #ffb38a; overflow-wrap: anywhere; }
+  #code { display: block; font: 600 40px/1.2 ui-monospace, monospace; color: #e6eef6; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Replay test</h1>
+  <p id="status" role="status">Running…</p>
+  <ul id="results"></ul>
+  <p>Code of this device <span id="code">–</span></p>
+</main>
+<script type="module">
+  import { runTests } from './test.js';
+  const $ = (id) => document.getElementById(id);
+  let failed = 0;
+  const { code } = await runTests((name, ok, why) => {
+    const row = document.createElement('li'), mark = document.createElement('b');
+    mark.textContent = ok ? 'OK' : 'Fails';
+    row.append(mark, name);
+    if (!ok) { failed++; row.className = 'bad'; const s = document.createElement('small'); s.textContent = why; row.append(s); }
+    $('results').append(row);
+  });
+  $('code').textContent = code;
+  $('status').textContent = failed ? failed + ' check(s) failed on this device.' : 'All checks passed on this device.';
+</script>
+</body>
+</html>
