@@ -28,8 +28,8 @@ function shipCard(s) {
   const state = `<span class="${s.ask || s.st === 'lost' ? 'hot' : 'soft'}">${shipState(s)}${where}</span>`;
   const data = s.st === 'out' ? `<strong>${s.data}<small>data aboard</small></strong>` : '';
   const gauge = s.st === 'lost' ? '' : `<div class="fuel"><span>Fuel</span><div class="bar"><i style="width:${fuel / full * 100}%"></i></div><span>${fuel} of ${full}</span></div>`;
-  const wrecks = s.wrecks.map(cell => `<p class="soft">Open wreck: choose before ${s.name} docks.</p><div class="row">${salvageButtons(s, cell)}</div>`).join('');
-  return `<li class="ship"><div class="top">${shipIcon(s)}<div><b>${s.name}</b>${state}</div>${data}</div>${gauge}${wrecks}<div class="row">${shipButtons(s)}</div></li>`;
+  const wrecks = s.wrecks.map(cell => `<p class="soft">Open wreck: choose before ${esc(s.name)} docks.</p><div class="row">${salvageButtons(s, cell)}</div>`).join('');
+  return `<li class="ship"><div class="top">${shipIcon(s)}<div><b>${esc(s.name)}</b>${state}</div>${data}</div>${gauge}${wrecks}<div class="row">${shipButtons(s)}</div></li>`;
 }
 
 export function drawFleet() {
@@ -74,7 +74,7 @@ function mateLine([crew, i, points]) {
   const S = R.S;
   const list = S.todo[i]; // a seat that does not play has no task
   const off = list.length ? `List ${list.filter(t => t.done).length}/${list.length} today, rack ${S.rack[i]}/${R.CONFIG.rack}` : 'Not playing';
-  return `<li class="mate"><i style="background:${crew.color}"></i><div><b>${crew.name}${i === me() ? ' (you)' : ''}</b><br><span class="soft">${off}</span></div><strong>${points}<small>points</small></strong></li>`;
+  return `<li class="mate"><i style="background:${crew.color}"></i><div><b>${esc(S.names[i])}${i === me() ? ' (you)' : ''}</b><br><span class="soft">${off}</span></div><strong>${points}<small>points</small></strong></li>`;
 }
 
 export function drawCrew() {
@@ -82,7 +82,7 @@ export function drawCrew() {
   const ranking = R.CREW.map((crew, i) => [crew, i, S.score[i]]).sort((a, b) => b[2] - a[2]);
   put($('crew'), ranking.map(mateLine).join(''));
   put($('clues'), S.clues.slice().reverse().map(c => {
-    const who = c.by === null ? '' : `<b style="color:${R.CREW[c.by].color}">${R.CREW[c.by].name}:</b> `;
+    const who = c.by === null ? '' : `<b style="color:${R.CREW[c.by].color}">${esc(S.names[c.by])}:</b> `;
     return `<li>${who}${esc(c.txt)}</li>`;
   }).join(''));
   const full = S.hull >= R.CONFIG.hull;
@@ -90,7 +90,7 @@ export function drawCrew() {
   $('bRepair').disabled = !!S.over || full || S.ore < R.CONFIG.repairCost;
   // Two phones on the same game at the same step show the same fingerprint. Only while the sheet is open:
   // it reads the whole game
-  if (local.sheet === 'shCrew') put($('gameInfo'), `Game <b>${gameCode()}</b>, you are ${R.CREW[me()].name}. Step ${S.tick}, fingerprint <b>${stateCode()}</b>${isLive() ? '' : '. Offline: reconnecting…'}`);
+  if (local.sheet === 'shCrew') put($('gameInfo'), `Game <b>${gameCode()}</b>, you are ${esc(S.names[me()])}. Step ${S.tick}, fingerprint <b>${stateCode()}</b>${isLive() ? '' : '. Offline: reconnecting…'}`);
 }
 
 export function bindSheets() {

@@ -37,7 +37,7 @@ export function drawBays() {
   const ships = myShips().map(s => {
     const usable = R.free(s) || s.st === 'out';
     const label = local.armed === s.id ? 'Pick a hex' : shipState(s);
-    return `<button class="bay${usable ? '' : ' out'}${s.ask ? ' ask' : ''}" data-bay="${s.id}" id="bay${s.id}" aria-pressed="${pressed === s.id}">${shipIcon(s)}<b>${s.name}</b><span>${label}</span></button>`;
+    return `<button class="bay${usable ? '' : ' out'}${s.ask ? ' ask' : ''}" data-bay="${s.id}" id="bay${s.id}" aria-pressed="${pressed === s.id}">${shipIcon(s)}<b>${esc(s.name)}</b><span>${label}</span></button>`;
   });
   const rack = S.rack[me()];
   const probeLabel = local.armed === 'probe' ? 'Pick a way' : rack ? rack + ' ready' : 'In ' + hours(S.reload[me()] - S.t);
@@ -96,7 +96,7 @@ function drawWreck(over) {
   const s = myShips().find(x => x.wrecks.length);
   $('wreck').hidden = !s || over;
   if (!s) return;
-  put($('wreckT'), `<b>${s.name}</b> found a wreck. Choose before it docks.`);
+  put($('wreckT'), `<b>${esc(s.name)}</b> found a wreck. Choose before it docks.`);
   put($('wreckB'), salvageButtons(s, s.wrecks[0]));
 }
 
@@ -129,7 +129,7 @@ function drawAsk(over) {
   const aboard = q.data ? ` ${q.data} data aboard.` : '';
   // The same safeHome() as the rule, so the screen never promises what the rules will not do
   const alone = R.safeHome(q) ? `<small>Comes home on its own in ${hours(q.ask.at + R.CONFIG.askWait - S.t)}</small>` : '';
-  put($('askT'), `<b>${q.name}</b> ${what}${aboard}${alone}`);
+  put($('askT'), `<b>${esc(q.name)}</b> ${what}${aboard}${alone}`);
   put($('askB'), R.options(q).map(([k, t]) => `<button data-ans="${k}" data-id="${q.id}" class="${k === 'push' ? 'risk' : ''}">${t}</button>`).join(''));
 }
 
@@ -149,7 +149,7 @@ export function drawWhere() {
   const whole = V.goOver > 0.5;
   const followed = V.follow !== null ? S.ships[V.follow] : null;
   W.face = facing;
-  let where = facing !== me() ? R.CREW[facing].name + '’s sector' : 'Your sector';
+  let where = facing !== me() ? R.S.names[facing] + '’s sector' : 'Your sector'; // textContent: no esc()
   if (followed) where = 'Aboard ' + followed.name;
   if (whole) where = 'Whole system';
   $('whereT').textContent = where;
@@ -162,7 +162,7 @@ export function drawWhere() {
   const side = d => [0, 1, 2].find(i => i !== facing && Math.sin(R.MID[i] - R.MID[facing]) * d > 0);
   W.L = side(-1);
   W.R = side(1);
-  const name = i => i !== me() ? R.CREW[i].name : 'My sector';
+  const name = i => i !== me() ? esc(R.S.names[i]) : 'My sector';
   const dot = i => `<i style="background:${R.CREW[i].color}"></i>`;
   put($('lkL'), `<svg viewBox="0 0 14 14"><path d="M9 1L3 7l6 6"/></svg>${dot(W.L)}${name(W.L)}`);
   put($('lkR'), `${name(W.R)}${dot(W.R)}<svg viewBox="0 0 14 14"><path d="M5 1l6 6-6 6"/></svg>`);
@@ -175,13 +175,13 @@ export function drawEnd() {
   if (!S.over) return;
   const o = S.over;
   const top = Math.max(...S.score);
-  const best = R.CREW.filter((_, i) => S.score[i] === top).map(c => c.name);
+  const best = S.names.filter((_, i) => S.score[i] === top); // textContent: no esc()
   $('end').classList.toggle('won', o.won);
   $('endT').textContent = o.won ? 'You found a living planet' : o.why === 'raid' ? 'The station was destroyed' : 'The station ran out of energy';
   const advice = o.why === 'raid' ? 'Next time, raise shields before raiders arrive.' : 'Next time, build harvesters on gas giants early.';
   const story = o.won ? `${o.ship} reached it on day ${R.day()}. ` : `The crew held for ${R.day()} days. The best remaining hex had a ${R.pct(R.prob(R.best()))} chance. ${advice} `;
   $('endP').textContent = story + (best.length > 1 ? `Best commanders: ${best.join(' and ')}.` : `Best commander: ${best[0]}.`);
-  put($('rank'), R.CREW.map((c, i) => `<span style="--c:${c.color}">${c.name}<b>${S.score[i]}</b></span>`).join(''));
+  put($('rank'), R.CREW.map((c, i) => `<span style="--c:${c.color}">${esc(S.names[i])}<b>${S.score[i]}</b></span>`).join(''));
 }
 
 // What the rules wrote while this player was away, newest last

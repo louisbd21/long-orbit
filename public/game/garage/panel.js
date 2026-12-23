@@ -1,6 +1,6 @@
 /* The garage panels: ship tabs, qualities, part categories, modules and paint. */
 import * as R from '../../rules.js';
-import { $, put } from '../dom.js';
+import { $, put, esc } from '../dom.js';
 import { garage } from '../local.js';
 import { give } from '../session.js';
 import { ICONS, shipColour } from '../icons.js';
@@ -73,12 +73,12 @@ export function drawGarage() {
   const mods = previewMods(s);
   const now = R.spec(s);
   const next = R.spec(s, mods);
-  put($('gTabs'), myShips().map(x => `<button data-ship="${x.id}" aria-pressed="${x === s}">${x.name}</button>`).join(''));
+  put($('gTabs'), myShips().map(x => `<button data-ship="${x.id}" aria-pressed="${x === s}">${esc(x.name)}</button>`).join(''));
   $('gOre').innerHTML = `<b>${Math.floor(S.ore)}</b> ore`;
   const rebuild = s.st === 'lost' ? `<button data-g="rebuild" ${S.ore < R.CONFIG.rebuild ? 'disabled' : ''}>Rebuild for ${R.CONFIG.rebuild} ore</button>` : '';
   const bars = QUALITIES.map(q => qualityBar(q, now, next)).join('');
   const bay = `<div class="sb"><span>Bay</span><em class="${mods.bay !== s.mods.bay ? 'up' : ''}">${bayText(next)}</em></div>`;
-  put($('gStats'), `<h2>${s.name}</h2><p class="${s.st === 'lost' ? 'hot' : ''}">${statusLine(s)}</p>${rebuild}${loadBar(R.load(s.mods), R.load(mods), R.maxLoad())}${bars}${bay}`);
+  put($('gStats'), `<h2>${esc(s.name)}</h2><p class="${s.st === 'lost' ? 'hot' : ''}">${statusLine(s)}</p>${rebuild}${loadBar(R.load(s.mods), R.load(mods), R.maxLoad())}${bars}${bay}`);
   const cats = Object.entries({...R.MODS, paint: {name: 'Paint'}}).map(([k, m]) => {
     const current = k === 'paint' ? R.PAINT[s.paint][0] : m.list[s.mods[k]].name;
     return `<button data-cat="${k}" aria-pressed="${garage.cat === k}">${ICONS[k]}<span><b>${m.name}</b><small>${current}</small></span></button>`;

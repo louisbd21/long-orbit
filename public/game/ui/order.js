@@ -52,7 +52,7 @@ function harvestButton(c) {
 function routeButton(s, p, i) {
   if (p.far) return `<button disabled>Detour needs ${p.len} fuel, you have ${p.fuel}</button>`;
   const poor = R.S.energy < p.energy;
-  let name = s.st === 'dock' ? 'Send ' + s.name : 'Redirect ' + s.name;
+  let name = (s.st === 'dock' ? 'Send ' : 'Redirect ') + esc(s.name);
   if (local.routes.length > 1) name = i ? 'Take the detour' : 'Fly straight';
   const risk = p.risk > 0.001 ? Math.round(p.risk * 100) + '% crash risk' : 'No known danger';
   const detail = poor ? 'Not enough energy, needs ' + p.energy : `${p.hits.length ? 'Comet on the way, ' : ''}${risk}, ${Math.round(p.hours)} h${p.energy ? ', ' + p.energy + ' energy, ' + energyAfter(p.energy) : ''}`;
@@ -62,7 +62,7 @@ function routeButton(s, p, i) {
 // The friends' ships on this hex: who, what they do, what they carry. No buttons: only their commander gives them orders
 function friendShips(c) {
   return R.S.ships.filter(x => x.by !== me() && x.st === 'out' && x.pos === c.id).map(x =>
-    `<p class="friend" style="--c:${R.CREW[x.by].color}"><b>${esc(x.name)}</b>, ${R.CREW[x.by].name}’s ship. ${shipState(x)}, ${x.data} data aboard.</p>`).join('');
+    `<p class="friend" style="--c:${R.CREW[x.by].color}"><b>${esc(x.name)}</b>, ${esc(R.S.names[x.by])}’s ship. ${shipState(x)}, ${x.data} data aboard.</p>`).join('');
 }
 
 // Called every frame: the card follows its hex when the camera moves
@@ -99,12 +99,12 @@ export function drawOrder() {
     if (straight && detour && detour.risk < straight.risk - 0.001) local.routes.push(detour);
     stats.push(['Distance', hexes(straight ? straight.out.length : 0)]);
     const usable = fleet.filter(x => x.st !== 'lost');
-    if (usable.length > 1) acts += `<div class="chips" role="group" aria-label="Ship">${usable.map(x => `<button data-ship="${x.id}" aria-pressed="${x.id === s.id}">${x.name}<small>${shipState(x)}</small></button>`).join('')}</div>`;
+    if (usable.length > 1) acts += `<div class="chips" role="group" aria-label="Ship">${usable.map(x => `<button data-ship="${x.id}" aria-pressed="${x.id === s.id}">${esc(x.name)}<small>${shipState(x)}</small></button>`).join('')}</div>`;
     const near = local.routes.filter(p => !p.far);
     if (s.st === 'lost') {
       acts += '<button disabled>No ship left. Rebuild one in Fleet</button>';
     } else if (s.st === 'dock' && !R.free(s)) {
-      acts += `<button disabled>${s.name} is refitting, ${hours(s.ready - S.t)}</button>`;
+      acts += `<button disabled>${esc(s.name)} is refitting, ${hours(s.ready - S.t)}</button>`;
     } else if (!near.length) {
       acts += `<button disabled>${s.st === 'dock' ? 'Out of range' : 'Not enough fuel to get there and back'}</button>`;
       if (s.st === 'dock') acts += '<button class="line" data-act="garage">Fit bigger tanks in the Garage</button>';
@@ -114,7 +114,7 @@ export function drawOrder() {
     unknown = near.length ? Math.min(...near.map(p => p.unknown)) : 0;
   }
   if (stats.length) info += `<dl>${stats.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
-  if (unknown && local.routes.length) info += `<p class="warn">${hexes(unknown)} on the way ${unknown === 1 ? 'is' : 'are'} unknown. ${s.name} will stop and ask if it meets danger.</p>`;
+  if (unknown && local.routes.length) info += `<p class="warn">${hexes(unknown)} on the way ${unknown === 1 ? 'is' : 'are'} unknown. ${esc(s.name)} will stop and ask if it meets danger.</p>`;
   put($('oInfo'), info);
   put($('oActs'), acts);
   drawPlan(local.routes.length ? s : null, c.id, local.hi);
