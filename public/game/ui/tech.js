@@ -1,21 +1,21 @@
 /* The tech tree: pick a goal, the data brought home flows into it. */
 import * as R from '../../rules.js';
-import { $, put } from '../dom.js';
+import { $, put, esc } from '../dom.js';
 import { give } from '../session.js';
 import { ICONS } from '../icons.js';
+import { techCard } from './tech-card.js';
 
-function techButton(id, t, queue) {
-  const S = R.S;
-  const at = queue.indexOf(id);
-  let state = t.needs.every(R.has) ? 'open' : 'later';
-  if (at > 0) state = 'path';
-  if (at === 0) state = 'now';
-  if (R.has(id)) state = 'done';
-  const progress = S.prog[id] || 0;
-  let small = progress ? `${progress} of ${t.cost} data` : t.cost + ' data';
-  if (at > 0) small = `Step ${at + 1}, ${t.cost} data`;
-  if (state === 'done') small = 'Done';
-  return `<button class="tn ${state}" id="tn_${id}" data-tech="${id}" style="grid-column:${t.col};grid-row:${t.row}" ${state === 'done' ? 'disabled' : ''}><i>${ICONS[t.icon]}</i><span><b>${t.name}</b>${t.t}<small>${small}</small></span></button>`;
+const CHECK = '<svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.200 3L13 4.500" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function techButton(id, t) {
+  const c = techCard(id);
+  const done = c.look === 'done';
+  const lines = [
+    `<small>${done ? CHECK : ''}${c.small}</small>`,
+    c.after ? `<small class="af">${c.after}</small>` : '',
+    c.by ? `<small class="by">set by ${esc(c.by)}</small>` : '' // a name typed by a player: esc()
+  ].join('');
+  return `<button class="tn ${c.look} ${c.goal || ''}" id="tn_${id}" data-tech="${id}" style="grid-column:${t.col};grid-row:${t.row}" ${done ? 'disabled' : ''}><i>${ICONS[t.icon]}</i><span><b>${t.name}</b>${t.t}${lines}</span></button>`;
 }
 
 // The lines between technologies, measured from the buttons once they are on the page
@@ -58,7 +58,7 @@ export function drawTech() {
   } else {
     $('techP').textContent = `Pick any technology. The data your ships bring home goes to it${S.data ? `, starting with the ${S.data} in store` : ''}.`;
   }
-  put($('tree'), '<svg id="treeL" aria-hidden="true"></svg>' + Object.entries(R.TECH).map(([id, t]) => techButton(id, t, queue)).join(''));
+  put($('tree'), '<svg id="treeL" aria-hidden="true"></svg>' + Object.entries(R.TECH).map(([id, t]) => techButton(id, t)).join(''));
   drawLinks(queue);
 }
 
