@@ -4,7 +4,7 @@
 import * as R from '../rules.js';
 import { $ } from './dom.js';
 import { garage, local } from './local.js';
-import { openGame, catchUp, leave, comeBack } from './session.js';
+import { catchUp, leave, comeBack } from './session.js';
 import { lobby } from './lobby.js';
 import { loadTasks } from './tasks.js';
 import { myShips } from './ui/text.js';
@@ -80,14 +80,8 @@ async function start() {
     $('say').textContent = 'The 3D library did not load. Check your connection and reload.';
     return;
   }
-  const {row, seat} = await lobby(); // no game yet: New game, or who are you
+  await lobby(); // New game, or who are you. Resolves once the game is open and the seat known
   loadTasks();
-  try {
-    await openGame(row, seat);
-  } catch (e) {
-    $('say').textContent = 'No connection to the game. Check your connection and reload.';
-    return;
-  }
   local.ship = garage.ship = myShips()[0].id; // this phone's first ship
   buildWorld($('view'));
   bindConsole();

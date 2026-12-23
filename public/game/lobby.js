@@ -1,12 +1,13 @@
 /* ==================================================================
    LOBBY: what the page shows before a game opens.
    No link: a "New game" button, then the link to send to the others.
-   A link: one button per playing seat, the first time on this phone.
-   Resolves with the game's row and the seat this phone plays.
+   A link: "Who are you?", one card per playing seat, the first time on this phone.
+   A captain with no name yet joins by giving one (the order 'name').
+   Resolves with the game's row and the seat this phone plays, once the game is open.
    ================================================================== */
 import * as R from '../rules.js';
-import { $, esc } from './dom.js';
-import { testing, linkCode, createGame, findGame, savedSeat, link } from './session.js';
+import { $, esc, put } from './dom.js';
+import { testing, linkCode, createGame, findGame, savedSeat, link, openGame, takeSeat, join, catchUp } from './session.js';
 
 const show = html => {
   $('lobby').hidden = false;
@@ -47,16 +48,88 @@ function newGamePage() {
   };
 }
 
-// The first visit of a game on this phone: tap your name once
-function seatPage(row) {
+// Why a name cannot be given, in a few words. '' while the box is empty
+const WHY = {
+  type: () => '', empty: () => '', long: () => 'Too long', letters: () => 'Letters only',
+  named: () => 'This captain already has a name',
+  taken: (text, by) => `${esc(R.S.seats.filter(i => i !== by).map(i => R.S.names[i]).find(n => n.toLowerCase() === text.trim().toLowerCase()))} is already taken`
+};
+
+// One card per playing seat: the portrait in the seat's colour, the name under it.
+// No picture: a circle of the colour with the name's first letter. Before the game is loaded
+// (ready false), the starting names and "Loading…"
+function cards(row, ready, picked) {
+  return row.seats.map(i => {
+    const name = ready ? R.S.names[i] : R.CREW[i].name, named = ready && R.S.named[i];
+    const note = !ready ? 'Loading…' : R.S.over ? 'Look' : named ? 'Tap to play' : 'Tap to name';
+    return `<button data-seat="${i}" class="card${i === picked ? ' picked' : ''}" style="--c:${R.CREW[i].color}">
+      <span class="face"><i>${esc(name[0])}</i><img src="game/art/captain-${i + 1}.png" alt="${esc(name)}"></span>
+      <b>${esc(name)}</b><small>${note}</small></button>`;
+  }).join('');
+}
+
+// The first visit of a game on this phone. opening: the game being loaded.
+// saved: the seat this phone remembers, if it has no name yet (test games made before names)
+function seatPage(row, opening, saved) {
   return new Promise(done => {
+    let ready = false, picked = saved, sending = false;
     show(`<h2>Who are you?</h2>
-      <p class="soft">This phone will remember it for this game.</p>
-      <div class="seats">${row.seats.map(i => `<button data-seat="${i}" style="--c:${R.CREW[i].color}">${R.CREW[i].name}</button>`).join('')}</div>`);
-    $('lobbyBox').onclick = e => {
+      <p class="soft">Tap your captain. This phone will remember it for this game.</p>
+      <div class="seats" id="lCards"></div>
+      <p class="soft" id="lNote"></p>
+      <form id="lName" hidden>
+        <label for="lText">Your captain’s name</label>
+        <input id="lText" maxlength="${R.CONFIG.nameMax}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go">
+        <p class="soft" id="lWhy"></p>
+        <button id="bJoin" disabled>Join</button>
+      </form>`);
+    $('lCards').addEventListener('error', e => e.target.remove(), true); // a missing picture: the letter shows
+    const go = i => { clearInterval(timer); done(i); };
+    const text = () => $('lText').value;
+    // Join is grey until the rules would accept the name. Asked again each second: a friend may take it meanwhile
+    function check() {
+      if (sending || picked === null) return;
+      const problem = R.nameProblem(picked, text());
+      $('bJoin').disabled = !!problem;
+      $('lWhy').innerHTML = problem ? WHY[problem](text(), picked) : '';
+    }
+    function draw() {
+      put($('lCards'), cards(row, ready, picked));
+      $('lName').hidden = !ready || picked === null || R.S.named[picked] || !!R.S.over;
+      // A friend named this captain first (or another phone took it): say so, the card now goes in
+      const lost = ready && picked !== null && R.S.named[picked] && !R.S.over;
+      put($('lNote'), lost ? `This captain already has a name: ${esc(R.S.names[picked])}. Tap it to play.` : '');
+      check();
+    }
+    $('lCards').onclick = e => {
       const b = e.target.closest('[data-seat]');
-      if (b) done(+b.dataset.seat);
+      if (!b || !ready || sending) return; // while loading, only a phone that remembers its seat goes in
+      const i = +b.dataset.seat;
+      if (R.S.named[i] || R.S.over) return go(i); // a name already, or a finished game to look at
+      picked = i;
+      draw();
+      $('lText').focus();
     };
+    $('lText').oninput = check;
+    $('lName').onsubmit = async e => { // Join, or Enter on the phone keyboard
+      e.preventDefault();
+      if (sending || picked === null || R.nameProblem(picked, text())) return;
+      sending = true;
+      $('bJoin').disabled = $('lText').disabled = true;
+      $('bJoin').textContent = 'Sending…';
+      const i = picked, accepted = await join(i, text());
+      sending = false;
+      $('bJoin').textContent = 'Join';
+      $('lText').disabled = false;
+      if (accepted) return go(i);
+      draw(); // a friend was faster: the cards and the reason come from the state as it is now
+      if (accepted === null) $('lWhy').textContent = 'No connection, try again.';
+      else if (!R.nameProblem(i, text())) $('lWhy').textContent = 'Refused, try again.';
+    };
+    const timer = setInterval(() => { if (ready) { catchUp(); draw(); } }, 1000);
+    draw();
+    opening.then(() => { ready = true; draw(); if (picked !== null) $('lText').focus(); },
+      e => { clearInterval(timer); fail(e); });
   });
 }
 
@@ -74,7 +147,22 @@ export async function lobby() {
     show(`<h2>No game with this code</h2><p>Check the link, or make a new game.</p><a class="button" href="${location.pathname}">New game</a>`);
     return new Promise(() => {});
   }
-  const seat = savedSeat(row) ?? await seatPage(row);
+  const saved = savedSeat(row);
+  const opening = openGame(row);
+  if (saved !== null) { // this phone knows its seat: straight in if it has a name, or the game is over
+    try {
+      await opening;
+    } catch (e) {
+      fail(e);
+      return new Promise(() => {});
+    }
+    if (R.S.named[saved] || R.S.over) return enter(row, saved);
+  }
+  return enter(row, await seatPage(row, opening, saved));
+}
+
+function enter(row, seat) {
+  takeSeat(seat);
   $('lobby').hidden = true;
   return {row, seat};
 }

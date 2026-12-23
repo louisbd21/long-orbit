@@ -660,14 +660,87 @@ summary {
   font-weight: 600;
   text-decoration: none;
 }
+/* "Who are you?": one card per captain, side by side, 3 fit in 360 px */
 #lobbyBox .seats {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
 }
-#lobbyBox .seats button {
-  min-height: 64px;
-  font-size: 22px;
-  border-left: 10px solid var(--c);
+#lobbyBox .card {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 6px 10px;
+  border-radius: 10px;
+  background: #04242a;
+  color: var(--holo);
+  border: 2px solid transparent;
+}
+#lobbyBox .card:hover {
+  background: #063239;
+}
+#lobbyBox .card.picked {
+  border-color: var(--c);
+  background: #063239;
+}
+#lobbyBox .card .face {
+  position: relative;
+  width: 100%;
+  max-width: 128px;
+  aspect-ratio: 1;
+  border: 4px solid var(--c);
+  border-radius: 10px;
+  overflow: hidden;
+}
+/* No picture: a circle of the seat's colour with the first letter. The picture covers it */
+#lobbyBox .card .face i {
+  position: absolute;
+  inset: 12%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--c);
+  color: #04191f;
+  font-style: normal;
+  font-weight: 700;
+  font-size: clamp(28px, 9vw, 52px);
+}
+#lobbyBox .card .face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#lobbyBox .card b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+#lobbyBox .card small {
+  color: var(--soft);
+  font-size: 13px;
+}
+#lobbyBox form {
+  display: grid;
+  gap: 8px;
+}
+#lobbyBox form[hidden] {
+  display: none;
+}
+#lobbyBox form input {
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #2c5a60;
+  background: #04242a;
+  color: inherit;
+  font: inherit;
+  font-size: 20px; /* 16 px or more: iPhones do not zoom into the box */
+}
+#lobbyBox p:empty {
+  display: none;
 }
 /* An order is on its way to the database: no second order meanwhile */
 #ship.sending :is(#order, #ask, #wreck, #raid, .sheet, #garage) button {

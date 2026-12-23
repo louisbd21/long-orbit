@@ -93,11 +93,10 @@ export function savedSeat(row) {
   return saved !== null && row.seats.includes(Number(saved)) ? Number(saved) : null;
 }
 
-// Opens a game: the orders from the database, the game rebuilt up to now, and the live channel
-export async function openGame(row, mySeat) {
+// Opens a game: the orders from the database, the game rebuilt up to now, and the live channel.
+// Before the seat is known: the join page reads the captains' names in S
+export async function openGame(row) {
   game = {code: row.code, setup: {seed: row.seed, seats: row.seats, tasks: row.tasks}, start: Number(row.start), ms: row.step_ms};
-  seat = mySeat;
-  remember(seatKey(), seat);
   offset = await net.clockOffset().catch(() => 0); // no answer: this device's clock, better than nothing
   orders = sorted(await net.loadOrders(game.code));
   const seen = Number(recall(seenKey())) || null;
@@ -107,6 +106,12 @@ export async function openGame(row, mySeat) {
   catchUp();
   markSeen();
   net.watchOrders(game.code, arrive, onLive);
+}
+
+// This phone plays this seat, from now on and at its next visits
+export function takeSeat(mySeat) {
+  seat = mySeat;
+  remember(seatKey(), seat);
 }
 
 const sorted = list => list.sort((a, b) => a.tick - b.tick || a.id - b.id);
@@ -132,11 +137,16 @@ async function onLive(ok) {
   live = ok;
   if (!ok) return;
   try {
-    const all = await net.loadOrders(game.code);
-    all.filter(o => !orders.some(x => x.id === o.id)).forEach(arrive);
+    await reload();
   } catch (e) {
     // The next connection or visit tries again
   }
+}
+
+// The full list of orders from the database: the ones the live channel has not brought yet are added
+async function reload() {
+  const all = await net.loadOrders(game.code);
+  all.filter(o => !orders.some(x => x.id === o.id)).forEach(arrive);
 }
 
 // The tab is hidden: a phone may wake it hours later without reloading the page
@@ -186,22 +196,51 @@ export async function give(type, details = {}) {
     local.sending = false;
     if (button && button.textContent === 'Sending…') button.innerHTML = label;
   };
-  let order;
+  let sent;
   try {
-    order = await net.sendOrder(game.code, seat, type, details);
+    sent = await submit(seat, type, details);
   } catch (e) {
     done();
     say('Not sent: no connection.');
     return null;
   }
   done();
+  const accepted = await sent.verdict;
+  if (!accepted) say('Refused: the station changed before your order arrived.');
+  return accepted;
+}
+
+// A captain joins with its name: the order 'name' for that seat. Resolves like give(),
+// and this phone remembers the seat only once the name is accepted
+export async function join(by, text) {
+  let sent;
+  try {
+    sent = await submit(by, 'name', {text});
+  } catch (e) {
+    return null;
+  }
+  if (!await sent.verdict) return false;
+  // Accepted, but maybe before a friend's name order reached this phone. Two phones that name
+  // the same captain at the same moment: read the full list again, the earlier order wins
+  try {
+    await reload();
+  } catch (e) {
+    // No answer this time: keep the rules' first verdict
+  }
+  if (!fate.get(sent.id)) return false;
+  takeSeat(by);
+  return true;
+}
+
+// Sends an order, then waits for the rules. Throws if the database cannot be reached.
+// verdict: true or false, at once, or at the next step if the order belongs to it
+async function submit(by, type, details) {
+  const order = await net.sendOrder(game.code, by, type, details);
   const verdict = new Promise(done => waiting.set(order.id, done));
   if (fate.has(order.id)) judged(order, fate.get(order.id)); // the live channel brought it first, and it is judged already
   else arrive(order);
   catchUp();
-  const accepted = await verdict; // at once, or at the next step if the order belongs to it
-  if (!accepted) say('Refused: the station changed before your order arrived.');
-  return accepted;
+  return {id: order.id, verdict};
 }
 
 // The real clock time, on this device, of a moment of the game given in game hours. Example: '06:00'
