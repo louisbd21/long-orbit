@@ -12,9 +12,9 @@
 
 ## Decisions by Louis
 1. Own website (Vercel) + small database (Supabase). Friends need no Claude account.
-2. First real game: a few days, so about 6 to 8 real hours per game day.
+2. First real game: a few days. **One game day = 8 real hours** (decided 23 Dec), so 1 game hour = 20 real minutes and one step of 0.5 h = 10 real minutes.
 3. The living planet is in any one of the three sectors, picked by the seed.
-4. A ship that meets danger waits for its captain, then comes home if nobody answers. **Delay TO DECIDE.** Compute it from the time the ship stopped, so every device agrees.
+4. A ship that meets danger waits for its captain, then comes home if nobody answers. **Delay: 8 real hours = 24 game hours = 48 steps** (decided 23 Dec). Compute it from the time the ship stopped, so every device agrees. In CONFIG it is a number of game hours (24), never real time: `rules.js` has no clock.
 5. Ore: one shared pot, no limit, anyone can spend it all.
 6. To-do list: a small bonus, not essential. The base game must be rebalanced (careful bots win only 12% without tasks).
 7. Friends see each other's full tasks. So a real login comes before any task is saved.
