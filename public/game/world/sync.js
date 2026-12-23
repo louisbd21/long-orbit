@@ -7,6 +7,7 @@ import { me } from '../session.js';
 import { border } from './scene.js';
 import { local, shownT } from '../local.js';
 import { myShips } from '../ui/text.js';
+import { shipColour } from '../icons.js';
 
 // The look of a ship: its parts and its paint. A new key means a new model
 export const modKey = (s, mods = s.mods) => Object.values(mods).join('') + s.paint;
@@ -146,7 +147,7 @@ function syncBerths() {
   S.ships.forEach(s => {
     const k = count[s.by]++;
     if (s.st !== 'dock') return;
-    const m = shipModel(s.mods, R.CREW[s.by].color);
+    const m = shipModel(s.mods, shipColour(s));
     const a = R.MID[s.by];
     const along = k > 1 ? 1.25 : 1.85;
     const side = (k % 2 ? 1 : -1) * 0.74;
@@ -169,7 +170,7 @@ export function syncShips() {
       m = null;
     }
     if (!m) {
-      m = shipModel(s.mods, R.CREW[s.by].color); // in its commander's colour. Paint shows in the garage
+      m = shipModel(s.mods, shipColour(s)); // its commander's colour until it is painted
       W.fleet[s.id] = m;
       m.userData.k = modKey(s);
       m.userData.ship = s.id; // a tap on it shows its card
