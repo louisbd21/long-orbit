@@ -1,5 +1,5 @@
 # Captain selection
-Status: draft
+Status: spec approved (23 Dec 2026)
 
 Not a step of `docs/online-plan.md`: a small feature between step 3 (multiplayer) and step 4 (login). Decided with Louis on 23 Dec 2026.
 
@@ -21,44 +21,50 @@ Today the first visit of a game link shows "Who are you?" with three plain colou
 
 **The name: one new order**
 - New order in `ACTIONS`: `name {by, text}`. It is the only way a name changes.
-- The state keeps the three current names, starting as Louis, Mika, Noa (the `CREW` names of today).
+- The state keeps the three current names, starting as Louis, Mika, Noa (the `CREW` names of today), and for each seat whether it has given its name (`named`, three times false at the start).
 - The name is `text` with the spaces at both ends cut off (`trim()`).
+- **Letters only** (Louis, after spec review 1): A to Z, a to z, and the accented Latin letters À to Ö, Ø to ö, ø to ÿ (é, è, ç, ü, ñ, ø…). No digits, no spaces inside, no `-`, `.` or `'`, no emoji, no invisible or control characters, no `< > & " '`. The list is written out as fixed ranges, not as "any letter" (`\p{L}`): browsers do not all know the same newest Unicode letters, and one phone must never accept a name another refuses.
 - Refused, and nothing changes, when:
   - `text` is not a string
-  - the name is empty, or longer than 12 characters (counted as JavaScript counts `length`: an emoji may count 2)
-  - this seat already had a `name` order accepted (**once per seat**)
+  - the name is empty, or longer than 12 letters
+  - the name has anything other than those letters
+  - this seat has already given its name (`named`): **once per seat**
   - the name equals the current name of **another seat that plays**, capitals ignored (`toLowerCase()`), defaults included. Seats that do not play are not compared.
   - `by` is not a seat that plays (already refused by `applyOrder`)
-- Its own default is allowed: seat 1 may take "Mika" or "mika".
+- Its own default is allowed: seat 1 may take "Mika" or "mika". It uses up the seat's one name like any other.
 - `trim()` and `toLowerCase()` give the same result in every browser (no locale), so every phone judges the same way.
+- The same check is exported from `rules.js` so the join page can tell **why** a name would be refused ("Too long", "Letters only", "Zed is already taken", "This captain already has a name"): `applyOrder` only says yes or no.
+- Two `name` orders that collide: the one earlier in replay order (step, then id) wins.
 
 **What an accepted name changes**
 - Every message written **from then on** uses the new name ("Zed set the goal: Deflectors.").
 - The seat's ships named after their commander take the new name: Noa 1 and Noa 2 become Zed 1 and Zed 2. A third ship built later is Zed 3. Seat 0's ships keep their own names: Kestrel, Heron, Swift.
 - Messages and clues written **before** keep the old name: they are text already written.
-- One new message: "Noa joined as Zed." If the new name equals the old one with capitals ignored: "Mika joined."
+- One new message: "Noa joined as Zed." If the new name equals the old one with capitals ignored, the message uses the new text: "mika joined."
 - No points, no energy, no ore, no noise, no chance (`rnd()` is never called).
 
 **Replay**
 - A game with no `name` order replays with exactly the same messages, clues, ships and numbers as today.
-- The fingerprint of every game changes once, because the state now holds the names: `EXPECTED` in `test.js` changes with it (rule 5). No real game is running yet (step 5 not started), so rule 4 is safe.
+- The fingerprint of every game changes once, because the state now holds `names` and `named` (the fingerprint hashes the whole state, so their place among the keys of the state is fixed once and never moved). `EXPECTED` in `test.js` changes with it (rule 5). No real game is running yet (step 5 not started), so rule 4 is safe.
 
 ## Examples
-All with `seats [0, 1, 2]`, tasks `[3, 3, 3]`, seed 1, unless said otherwise.
+All with `seats [0, 1, 2]`, tasks `[3, 3, 3]`, seed 2, unless said otherwise. With seed 2 the living planet is in Noa's sector (sector 2): the first clue is "The telescope found signs of life far out in Noa’s sector, somewhere in rings 9 to 13."
 
-1. **A name is given.** At step 0, `name {by: 2, text: 'Zed'}` is accepted. Names: Louis, Mika, Zed. Ships 4 and 5 are named "Zed 1" and "Zed 2". The newest message is "Noa joined as Zed." The first clue still says "…far out in Noa's sector…" if the planet is in sector 2 (written before). Ore, energy, noise and the three scores are the same as without the order.
+1. **A name is given.** At step 0, `name {by: 2, text: 'Zed'}` is accepted. Names: Louis, Mika, Zed. `named` is false, false, true. Ships 4 and 5 are named "Zed 1" and "Zed 2". The newest message is "Noa joined as Zed." The first clue still says "…far out in Noa’s sector…" (written before). Ore, energy, noise and the three scores are the same as without the order.
 2. **Only once.** After example 1, `name {by: 2, text: 'Bob'}` is refused. Names stay Louis, Mika, Zed, ships 4 and 5 stay Zed 1 and Zed 2, no new message, same fingerprint as just before the order.
-3. **Same name refused, capitals ignored.** After example 1: `name {by: 1, text: 'Zed'}` refused, `name {by: 1, text: '  zed  '}` refused, `name {by: 1, text: 'louis'}` refused (Louis has not given a name, but "Louis" is its current name). Then `name {by: 1, text: 'mika'}` is accepted: names Louis, mika, Zed, ships 2 and 3 are "mika 1" and "mika 2", message "Mika joined."
-4. **Length.** For seat 0: `text: ''` refused, `text: '    '` refused, `text: 42` refused, `text: 'Captain Zorro'` (13 characters) refused. Then `text: '  Captain Zor  '` is accepted as "Captain Zor" (11 characters). Ships 0 and 1 stay Kestrel and Heron. Message "Louis joined as Captain Zor."
+3. **Same name refused, capitals ignored.** After example 1: `name {by: 1, text: 'Zed'}` refused, `name {by: 1, text: '  zed  '}` refused, `name {by: 1, text: 'louis'}` refused (Louis has not given a name, but "Louis" is its current name). Then `name {by: 1, text: 'mika'}` is accepted: names Louis, mika, Zed, ships 2 and 3 are "mika 1" and "mika 2", message "mika joined." Seat 1 has now used its one name: `name {by: 1, text: 'Ivy'}` is refused.
+4. **Letters only, 12 at most.** For seat 0, all refused: `text: ''`, `text: '    '`, `text: 42`, `text: 'Zed2'` (digit), `text: 'Cap Zed'` (space inside), `text: 'Jean-Luc'` (`-`), `text: '<b>'`, `text: 'Zed​'` (invisible character), `text: 'Bartholomewxy'` (13 letters). Then `text: '  Élodie  '` is accepted as "Élodie". Ships 0 and 1 stay Kestrel and Heron. Message "Louis joined as Élodie."
 5. **A late join.** No `name` order until step 96 (2 game days). Every message and clue written before step 96 is the same as in the game without the order. At step 96, `name {by: 2, text: 'Zed'}` is accepted: the messages before it still say "Noa" and "Noa 1", the next message is "Noa joined as Zed.", and the next order for ship 4 writes "Zed 1" in its message.
-6. **Third ship after a name.** `name {by: 1, text: 'Ivy'}` accepted, then the lab finishes "Third ship": ship 6 is "Swift", ship 7 "Ivy 3", ship 8 "Noa 3".
+6. **Third ship after a name.** `name {by: 1, text: 'Ivy'}` accepted, then the lab finishes "Third ship". The ships are built in seat order: ship 6 "Swift" (seat 0), ship 7 "Ivy 3" (seat 1), ship 8 "Noa 3" (seat 2).
 7. **Seats that do not play.** `seats [0, 1]`: `name {by: 2, text: 'Zed'}` refused (Noa does not play). `name {by: 1, text: 'Noa'}` accepted: seat 2 does not play, so its name is not compared. Message "Mika joined as Noa."
-8. **Old games are unchanged.** A recorded game of step 3 with no `name` order: replayed with the new rules, its message list, clues, ship names, scores and resources are identical to the old rules' result. Only the fingerprint differs.
+8. **Two phones, one seat.** At the same step, `name {by: 1, id: 40, text: 'Ivy'}` and `name {by: 1, id: 41, text: 'Kim'}`. Id 40 is accepted, id 41 refused. Names Louis, Ivy, Noa, one message "Mika joined as Ivy." The second phone, after reading the state again, shows the Ivy card as already named.
+9. **Old games are unchanged.** A recorded game of step 3 with no `name` order: replayed with the new rules, its `log`, `clues`, ships (names included), `score`, energy, ore and hull are identical to the old rules' result. The test compares these, not the whole state: the fingerprint differs, because the state now holds `names` and `named`.
 
 ## When things go wrong
-- **Two friends type "Zed" at the same moment** (two seats): the database gives each order its id, the smaller id wins, the other is refused. Its phone says "Zed is already taken" and stays on the name box.
+- **Two friends type "Zed" at the same moment** (two seats): the one earlier in replay order (step, then id) wins, the other is refused. Its phone says "Zed is already taken" and stays on the name box.
 - **Two phones pick the same seat at the same moment:** the first `name` is accepted, the second is refused ("This captain already has a name"). That phone now shows the captain with its name, and tapping it goes in. Same accepted risk as step 3: until the login, anyone with the link can take any seat.
-- **Refused name:** nothing changes, on every phone. The join page says why in a few words ("Too long", "Zed is already taken", "This captain already has a name") and the player tries again.
+- **Refused name:** nothing changes, on every phone. The join page says why in a few words ("Too long", "Letters only", "Zed is already taken", "This captain already has a name") and the player tries again.
+- **Wrong tap or typo:** no undo. The name stays for the whole game (Louis, after spec review 1). To ask the players after the first game.
 - **No connection when pressing Join:** "No connection, try again." The phone does not remember the seat until a name is accepted.
 - **A friend never opens the link:** their seat keeps Louis, Mika or Noa for the whole game. Everything else works as today.
 - **A new phone, or a cleared phone:** "Who are you?" again. A captain that already has a name: tap it, go straight in, no name step.
@@ -66,11 +72,13 @@ All with `seats [0, 1, 2]`, tasks `[3, 3, 3]`, seed 1, unless said otherwise.
 
 ## On the screen
 - **Only the join page ("Who are you?") changes**, in `game/lobby.js`. "New game" stays as it is. The top strip is being removed by another feature: no portrait there.
+- **The join page needs the game's state.** Today it only reads the game's row. Now it also loads the orders and rebuilds the game with `replay()`, to know the current names and which seats are named. While it loads: the cards show with their default names and "Loading…", and only a phone that already remembers its seat can go in. If the load fails: "No connection, check it and reload the page", as today.
 - One card per playing seat, side by side, also on a phone (3 cards fit in 360 px). Each card: the portrait, square, in a frame of the seat's colour, with the current name under it.
 - Pictures: `public/game/art/captain-1.png`, `captain-2.png`, `captain-3.png`, about 512 × 512 px, under 200 KB each. The image's `alt` is the name. If a picture is missing, the card shows a circle of the seat's colour with the name's first letter.
-- Tap a card with no name yet: it is highlighted, then an empty name box (12 characters at most) and a **Join** button appear under the cards. Join stays grey until the name is 1 to 12 characters after cutting the spaces and does not equal another playing seat's current name. Join shows "Sending…", then opens the game once the order is accepted.
+- Tap a card with no name yet: it is highlighted, then an empty name box (12 letters at most) and a **Join** button appear under the cards. The box gets the focus, and Enter sends it like Join, so the phone keyboard never hides the way in. Join stays grey until the name would be accepted (the check exported from `rules.js`), with the reason under the box. Join shows "Sending…", then opens the game once the order is accepted.
 - Tap a card that already has a name: the game opens, as today.
-- Elsewhere, every place that shows a commander's name shows the current name: messages, the Crew sheet and its ranking, "set by" in Tech, the order card's friend lines ("Zed 1, Zed's ship"), "you are Zed" in the game info.
+- Elsewhere, every place that shows a commander's name shows the current name: messages, the Crew sheet and its ranking, "set by" in Tech, the order card's friend lines ("Zed 1, Zed's ship"), "you are Zed" in the game info. Seat 0's lines read "Kestrel, Élodie's ship": accepted.
+- **Every name shown on the screen goes through `esc()`**, even though the rules only accept letters: a second lock if a place is forgotten later. Today `console.js` and `order.js` put `R.CREW[...].name` into the page without it (spec review 1, finding 1).
 
 ## Out of scope
 - Portraits anywhere other than the join page (strip, messages, Crew sheet, map).
@@ -87,6 +95,9 @@ All with `seats [0, 1, 2]`, tasks `[3, 3, 3]`, seed 1, unless said otherwise.
 4. Built now, before the login (Louis, Q3a). Refused: waiting for step 4.
 5. The name is given only once, when joining (Louis, Q4). "Once" means once accepted: a refused name can be tried again.
 6. 1 to 12 characters, no two playing captains with the same name, capitals ignored (Louis, Q5b). Refused: free names with duplicates, a list of nicknames.
+6b. Letters only: A–Z, a–z and the accented Latin letters, as fixed ranges (Louis, Q10, after spec review 1 finding 1: a name could break the page or run code). Refused: also digits, spaces, `-`, `.`, `'` (the planner's suggestion); any character with escaping only. Names are escaped on the screen as well.
+6c. No confirmation step and no rename after a wrong tap (Louis, Q11c, spec review 1 finding 4). Refused: "You are the cat, named Zed. Join?", one rename during the first game day.
+6d. When the new name only changes capitals, the message uses the new text: "mika joined." (Louis, Q12a). Refused: "Mika joined." with the old name.
 7. Ships named after their commander follow the name; Kestrel, Heron and Swift keep theirs (Louis, Q6a). Refused: ship names never change.
 8. Portraits on the join page only, for now (Louis, Q7). The top strip is removed by another feature.
 9. A name is required to join: no skip (Louis, Q8b). Typing your own default ("Mika") is allowed. Refused: Join with the default name and no order.
