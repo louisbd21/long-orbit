@@ -1,0 +1,17 @@
+/* Words and numbers shown on screen. Reads S, never changes it. */
+import * as R from '../../rules.js';
+
+export const hours = h => h < 1 ? '<1 h' : Math.round(h) + ' h';
+export const signed = n => (n >= 0 ? '+' : '−') + Math.abs(Math.round(n));
+export const hexes = n => n + (n === 1 ? ' hex' : ' hexes');
+
+// Mika's and Noa's ships are bots: the screen only lists yours.
+export const myShips = () => R.S.ships.filter(s => !s.by);
+
+export function shipState(s) {
+  if (s.st === 'lost') return 'Lost';
+  if (s.ask) return 'Needs orders';
+  if (s.st === 'dock') return R.S.t < s.ready ? 'Refit, ' + hours(s.ready - R.S.t) : 'Ready';
+  if (s.home) return 'Home in ' + hours(s.route.length * R.spec(s).hours);
+  return 'Exploring';
+}

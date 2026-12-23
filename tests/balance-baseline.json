@@ -1,0 +1,59 @@
+{
+  "games": 200,
+  "report": {
+    "beginner, 3 tasks a day": {
+      "won %": 10,
+      "no energy %": 89,
+      "raided %": 0,
+      "last day": 11.8,
+      "raids": 0.4,
+      "crashes": 0.9,
+      "empty visits %": 18
+    },
+    "beginner, 0 tasks a day": {
+      "won %": 5,
+      "no energy %": 94,
+      "raided %": 2,
+      "last day": 8.2,
+      "raids": 1.7,
+      "crashes": 0.5,
+      "empty visits %": 31
+    },
+    "busy, 3 tasks a day": {
+      "won %": 64,
+      "no energy %": 20,
+      "raided %": 12,
+      "last day": 12.3,
+      "raids": 1.8,
+      "crashes": 0.3,
+      "empty visits %": 0
+    },
+    "busy, 0 tasks a day": {
+      "won %": 16,
+      "no energy %": 60,
+      "raided %": 24,
+      "last day": 9.7,
+      "raids": 2.2,
+      "crashes": 0.1,
+      "empty visits %": 3
+    },
+    "careful, 3 tasks a day": {
+      "won %": 76,
+      "no energy %": 16,
+      "raided %": 0,
+      "last day": 10.5,
+      "raids": 2.2,
+      "crashes": 0.4,
+      "empty visits %": 30
+    },
+    "careful, 0 tasks a day": {
+      "won %": 43,
+      "no energy %": 40,
+      "raided %": 3,
+      "last day": 10.4,
+      "raids": 4.6,
+      "crashes": 0.3,
+      "empty visits %": 43
+    }
+  }
+}
