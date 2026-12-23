@@ -73,6 +73,7 @@ export const MODS = { // w: load, ore: price, tech: research needed
 export const PAINT = [['Own colour', null], ['Coral', '#ff6f59'], ['Ice', '#8fdcf5'], ['Pearl', '#f3f6f6'], ['Plum', '#8a5a9e'], ['Petrol', '#1f7f86']];
 
 /* ---------- PLAYER: the three commanders, each on their own device ---------- */
+// The colours, and the names each captain has until it gives its own. Read the current names in S.names
 export const CREW = [{name:'Louis', color:'#ffd35c'}, {name:'Mika', color:'#ff9fb8'}, {name:'Noa', color:'#8fdcf5'}];
 const SHIPS = ['Kestrel', 'Heron', 'Swift'];
 
@@ -151,7 +152,7 @@ export function geometry(){ // tables worked out from the map
     .map(c => { const p = pos(c); return [steady(p[0] * ax + p[1] * az), c.id]; })
     .sort((a, b) => b[0] - a[0] || a[1] - b[1])[0][1]);
 }
-const newShip = (by, i) => ({id:S.ships.length, by, name:by ? CREW[by].name + ' ' + (i + 1) : SHIPS[i], st:'dock', pos:DOCK[by], route:[], leg:0, dur:1, ask:null, wrecks:[], fuel:0, data:0, target:null, home:false, ok:{}, ready:0, mods:{tank:0, engine:0, hull:0, bay:0}, own:{}, paint:0});
+const newShip = (by, i) => ({id:S.ships.length, by, name:by ? S.names[by] + ' ' + (i + 1) : SHIPS[i], st:'dock', pos:DOCK[by], route:[], leg:0, dur:1, ask:null, wrecks:[], fuel:0, data:0, target:null, home:false, ok:{}, ready:0, mods:{tank:0, engine:0, hull:0, bay:0}, own:{}, paint:0});
 
 // ONLINE: the seed and the tasks are given from outside. Nothing is read from this browser.
 // speed, begun, sel, reveal and fresh are gone from S: they belong to one player's screen.
@@ -162,7 +163,9 @@ export function newGame({seed, seats = [0, 1, 2], tasks = [3, 3, 3]}){
     cells:[], ships:[], comets:[], nextComet:CONFIG.comet.first, probes:[], tech:{}, clues:[], log:[], ver:0, wsum:1, goal:null, goalBy:null, prog:{}, tip:0, boom:0, said:0,
     // one of each per commander: 0 Louis, 1 Mika, 2 Noa
     rack:[0, 1, 2].map(() => CONFIG.rack), reload:[0, 0, 0],
-    todo:[0, 1, 2].map(by => Array.from({length:tasks[by]}, () => ({done:false}))), paid:[0, 0, 0], boost:[false, false, false], boosted:[false, false, false]};
+    todo:[0, 1, 2].map(by => Array.from({length:tasks[by]}, () => ({done:false}))), paid:[0, 0, 0], boost:[false, false, false], boosted:[false, false, false],
+    // the captains' names, Louis, Mika, Noa until each gives its own (order 'name'). Kept LAST in S: the fingerprint reads the keys in order
+    names:CREW.map(c => c.name), named:[false, false, false]};
   S.life = seats[Math.floor(rnd() * seats.length)]; // the FIRST draw: the sector of the living planet, among the seats that play
   for (let n = 2; n <= CONFIG.radius; n++) { // rings, 2 sides out of 6 per commander
     let q = DIRS[4][0] * n, r = DIRS[4][1] * n, i = 0;
@@ -205,7 +208,7 @@ export function newGame({seed, seats = [0, 1, 2], tasks = [3, 3, 3]}){
     if (c.by === S.life && c.ring >= CONFIG.lifeFrom) c.w = 1; // only the far rings of that sector have a chance
   });
   weigh();
-  clue(null, `The telescope found signs of life far out in ${CREW[S.life].name}’s sector, somewhere in rings 9 to 13.`);
+  clue(null, `The telescope found signs of life far out in ${S.names[S.life]}’s sector, somewhere in rings 9 to 13.`);
   say('Captain, drag a probe onto the map to choose its direction.');
 }
 
@@ -487,7 +490,7 @@ export function queue(id){ // everything to research, in order
 export function aim(by, id){
   if (S.over || has(id)) return false;
   S.goal = id; S.goalBy = by;
-  say(`${CREW[by].name} set the goal: ${TECH[id].name}.`);
+  say(`${S.names[by]} set the goal: ${TECH[id].name}.`);
   pour();
   return true;
 }
@@ -525,7 +528,7 @@ export function repaint(s, i){ if (S.over || !PAINT[i]) return false; s.paint = 
 export function harvest(c, by = 0){
   if (S.over || c.vis < 2 || c.harv || !KINDS[c.kind].res || S.ore < CONFIG.harvCost) return false;
   S.ore -= CONFIG.harvCost; c.harv = true; point(by, 'harvest');
-  say(`${CREW[by].name}’s harvester is running. +${CONFIG.harvYield[c.kind]} ${KINDS[c.kind].res} a day.`);
+  say(`${S.names[by]}’s harvester is running. +${CONFIG.harvYield[c.kind]} ${KINDS[c.kind].res} a day.`);
   return true;
 }
 export function rates(){
@@ -546,7 +549,7 @@ function addNoise(n){
 }
 export function shield(by){
   if (S.over || !S.raid || S.raid.shield || S.energy < CONFIG.shieldCost) return false;
-  S.energy -= CONFIG.shieldCost; S.raid.shield = true; point(by, 'shield'); say(`${CREW[by].name} raised the shields.`);
+  S.energy -= CONFIG.shieldCost; S.raid.shield = true; point(by, 'shield'); say(`${S.names[by]} raised the shields.`);
   return true;
 }
 function hit(){
@@ -559,7 +562,7 @@ function hit(){
 }
 export function repair(by){
   if (S.over || S.ore < CONFIG.repairCost || S.hull >= CONFIG.hull) return false;
-  S.ore -= CONFIG.repairCost; S.hull = Math.min(CONFIG.hull, S.hull + CONFIG.repairHull); say(`${CREW[by].name} repaired the hull to ${S.hull}.`);
+  S.ore -= CONFIG.repairCost; S.hull = Math.min(CONFIG.hull, S.hull + CONFIG.repairHull); say(`${S.names[by]} repaired the hull to ${S.hull}.`);
   return true;
 }
 
@@ -568,7 +571,7 @@ export function tick(by, i, on){
   const list = S.todo[by];
   if (S.over || !list[i]) return false;
   list[i].done = on;
-  const done = list.filter(t => t.done).length, who = CREW[by].name;
+  const done = list.filter(t => t.done).length, who = S.names[by];
   if (on && done > S.paid[by] && S.paid[by] < CONFIG.taskMax) { S.paid[by]++; point(by, 'task'); S.energy += CONFIG.taskEnergy; say(`${who} finished a task. Station +${CONFIG.taskEnergy} energy.`); }
   if (!S.boosted[by]) S.boost[by] = done === list.length && done >= CONFIG.taskMax;
   return true;
@@ -576,7 +579,7 @@ export function tick(by, i, on){
 export function boost(by, k){ // only the owner of a full list, once a day
   if (!S.boost[by] || S.over || !['data', 'probe', 'hush'].includes(k)) return false;
   S.boost[by] = false; S.boosted[by] = true; point(by, 'list');
-  const who = CREW[by].name;
+  const who = S.names[by];
   if (k === 'data') { S.data += 8; say(`${who}’s list: the lab got 8 data.`); pour(); }
   if (k === 'probe') { S.rack[by] = CONFIG.rack; say(`${who}’s probe rack is full.`); }
   if (k === 'hush') { S.noise = Math.max(0, S.noise - 30); say(`${who}’s list: running silent. Noise −30.`); }
