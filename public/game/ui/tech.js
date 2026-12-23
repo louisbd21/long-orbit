@@ -1,9 +1,10 @@
 /* The tech tree: pick a goal, the data brought home flows into it. */
 import * as R from '../../rules.js';
-import { $, put, esc } from '../dom.js';
+import { $, put, esc, tagsInView } from '../dom.js';
 import { give } from '../session.js';
 import { ICONS } from '../icons.js';
 import { techCard } from './tech-card.js';
+import { isNew, seen } from '../news.js';
 
 const CHECK = '<svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.500l3.200 3L13 4.500" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -15,7 +16,7 @@ function techButton(id, t) {
     c.after ? `<small class="af">${c.after}</small>` : '',
     c.by ? `<small class="by">set by ${esc(c.by)}</small>` : '' // a name typed by a player: esc()
   ].join('');
-  return `<button class="tn ${c.look} ${c.goal || ''}" id="tn_${id}" data-tech="${id}" style="grid-column:${t.col};grid-row:${t.row}" ${done ? 'disabled' : ''}><i>${ICONS[t.icon]}</i><span><b>${t.name}</b>${t.t}${lines}</span></button>`;
+  return `<button class="tn ${c.look} ${c.goal || ''}" id="tn_${id}" data-tech="${id}" style="grid-column:${t.col};grid-row:${t.row}" ${done ? 'disabled' : ''}><i>${ICONS[t.icon]}</i><span><b>${t.name}${isNew('tech', id) ? '<em class="newtag">New</em>' : ''}</b>${t.t}${lines}</span></button>`;
 }
 
 // The lines between technologies, measured from the buttons once they are on the page
@@ -60,6 +61,11 @@ export function drawTech() {
   }
   put($('tree'), '<svg id="treeL" aria-hidden="true"></svg>' + Object.entries(R.TECH).map(([id, t]) => techButton(id, t)).join(''));
   drawLinks(queue);
+}
+
+// The Tech sheet is about to close: the tags on screen have been seen. Call it while the sheet is still visible
+export function leaveTech() {
+  seen('tech', tagsInView($('tree').parentElement).map(t => t.closest('[data-tech]').dataset.tech));
 }
 
 export function bindTech() {

@@ -69,6 +69,18 @@ button.line {
 button.line:hover {
   background: #d9f4f21f;
 }
+/* "New": on a tech card or a part card until this phone has shown it (game/news.js) */
+.newtag {
+  display: inline-block;
+  vertical-align: 2px;
+  margin-left: 6px;
+  background: var(--you);
+  color: #20130c;
+  font: 600 13px/1 Saira,"Segoe UI",sans-serif;
+  font-style: normal;
+  padding: 3px 7px;
+  border-radius: 8px;
+}
 :focus-visible {
   outline: 3px solid var(--you);
   outline-offset: 2px;

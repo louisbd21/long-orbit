@@ -7,11 +7,14 @@ import { myShips } from './text.js';
 import { W } from '../world/kit.js';
 import { beam } from '../world/sync.js';
 import { enterHangar } from '../garage/hangar.js';
-import { drawGarage } from '../garage/panel.js';
+import { drawGarage, leaveCat } from '../garage/panel.js';
+import { firstCat } from '../news.js';
 import { drawPanels } from './panels.js';
+import { leaveTech } from './tech.js';
 
 // Opens a sheet, or closes it if it is already open
 export function openSheet(id) {
+  if (local.inTech) leaveTech(); // the Tech sheet closes or stays: its tags on screen were seen, before it hides
   local.sheet = local.sheet === id ? null : id;
   if (local.sheet) {
     local.sel = null;
@@ -34,17 +37,18 @@ export function openGarage(id, cat) {
   beam(null);
   if (id !== undefined) garage.ship = id;
   else if (!R.S.ships[garage.ship] || R.S.ships[garage.ship].by !== me()) garage.ship = myShips()[0].id;
-  if (cat) garage.cat = cat;
+  // A new part waits: open on its category, whatever was asked
+  garage.cat = firstCat() || cat || garage.cat;
   garage.on = true;
   garage.pre = null;
   enterHangar(garage.cat);
-  local.fresh = false;
   $('ship').classList.add('ingarage');
   $('garage').hidden = false;
   drawGarage();
 }
 
 export function closeGarage() {
+  leaveCat();
   garage.on = false;
   $('garage').hidden = true;
   $('ship').classList.remove('ingarage');

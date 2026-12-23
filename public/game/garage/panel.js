@@ -1,6 +1,6 @@
 /* The garage panels: ship tabs, qualities, part categories, modules and paint. */
 import * as R from '../../rules.js';
-import { $, put, esc } from '../dom.js';
+import { $, put, esc, tagsInView } from '../dom.js';
 import { garage } from '../local.js';
 import { give } from '../session.js';
 import { ICONS, shipColour } from '../icons.js';
@@ -9,6 +9,7 @@ import { drawNav } from '../ui/console.js';
 import { drawTech } from '../ui/tech.js';
 import { openSheet, closeGarage } from '../ui/sections.js';
 import { previewMods, aimHangar, popPart } from './hangar.js';
+import { isNew, seen } from '../news.js';
 
 // The qualities shown as bars: name, value, best value, text
 const QUALITIES = [
@@ -63,7 +64,8 @@ function bayText(spec) {
 function moduleCard(s, x, i) {
   const state = R.fitState(s, garage.cat, i);
   const [text, ok] = FIT_BUTTON[state](x, s, i);
-  return `<div class="mod ${state}${garage.pre === i ? ' sel' : ''}" data-i="${i}"><b>${x.name}</b><p>${x.t}</p><span class="w">${x.w ? 'Load ' + x.w : 'No load'}</span><button data-fit="${i}" class="${ok === 2 ? 'line' : ''}" ${ok ? '' : 'disabled'}>${text}</button></div>`;
+  const tag = isNew('part', x.tech) ? '<em class="newtag">New</em>' : '';
+  return `<div class="mod ${state}${garage.pre === i ? ' sel' : ''}" data-i="${i}"><b>${x.name}${tag}</b><p>${x.t}</p><span class="w">${x.w ? 'Load ' + x.w : 'No load'}</span><button data-fit="${i}" class="${ok === 2 ? 'line' : ''}" ${ok ? '' : 'disabled'}>${text}</button></div>`;
 }
 
 export function drawGarage() {
@@ -91,17 +93,26 @@ export function drawGarage() {
   }
 }
 
+// The player leaves the open category (another category, another ship, or the map): the tags on screen
+// were seen. Call it before the garage redraws or hides
+export function leaveCat() {
+  if (garage.cat === 'paint') return;
+  seen('part', tagsInView($('gMods')).map(t => R.MODS[garage.cat].list[+t.closest('[data-i]').dataset.i].tech));
+}
+
 export function bindGarage() {
   const on = (selector, action) => $('garage').addEventListener('click', e => {
     const b = e.target.closest(selector);
     if (b && !b.disabled) action(b, e);
   });
   on('[data-ship]', b => {
+    if (+b.dataset.ship !== garage.ship) leaveCat();
     garage.ship = +b.dataset.ship;
     garage.pre = null;
     drawGarage();
   });
   on('[data-cat]', b => {
+    if (b.dataset.cat !== garage.cat) leaveCat();
     garage.cat = b.dataset.cat;
     garage.pre = null;
     aimHangar(garage.cat);

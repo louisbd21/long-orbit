@@ -3,11 +3,12 @@
    The ONLY file that changes S, and only through newGame(), step(),
    applyOrder() and replay(). Every other file reads S and calls give().
    The game lives in the database (net.js): its setup, its start and its orders.
-   This phone keeps only its seat and the time of its last visit.
+   This phone keeps only its seat, the time of its last visit and its "New" tags.
    ================================================================== */
 import * as R from '../rules.js';
 import { applyOrder, replay, fingerprint } from '../replay.js';
 import { local, say, look, react } from './local.js';
+import { load, dump, whenChanged, researched, found, prune } from './news.js';
 import { REAL, FAST, lag, playedStep, newsSince } from './clock.js';
 import * as net from './net.js';
 
@@ -53,6 +54,7 @@ function recall(key) {
 }
 const seatKey = () => 'longorbit.seat.' + game.code;
 const seenKey = () => 'longorbit.seen.' + game.code;
+const newsKey = () => 'longorbit.new.' + game.code; // the "New" tags not yet seen (news.js)
 const markSeen = () => remember(seenKey(), now());
 
 // "While you were away": add what the rules wrote, newest last
@@ -99,10 +101,17 @@ export async function openGame(row) {
   game = {code: row.code, setup: {seed: row.seed, seats: row.seats, tasks: row.tasks}, start: Number(row.start), ms: row.step_ms};
   offset = await net.clockOffset().catch(() => 0); // no answer: this device's clock, better than nothing
   orders = sorted(await net.loadOrders(game.code));
+  load(recall(newsKey()));
+  whenChanged(() => remember(newsKey(), dump()));
   const seen = Number(recall(seenKey())) || null;
-  const said = seen ? replay(game.setup, orders, playedStep(game.start, seen, game.ms)).said : null;
+  // The game as it was at the last visit: what it said, and which techs were researched
+  const then = seen ? replay(game.setup, orders, playedStep(game.start, seen, game.ms)) : null;
+  const said = then ? then.said : null;
+  const had = then ? researched() : null;
   replay(game.setup, orders, playedStep(game.start, now(), game.ms));
   if (seen) tell(newsSince(said, R.S));
+  if (had) found(had); // researched while this phone was away: "New"
+  prune();
   catchUp();
   markSeen();
   net.watchOrders(game.code, arrive, onLive);
