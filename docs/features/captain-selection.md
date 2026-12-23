@@ -1,5 +1,5 @@
 # Captain selection
-Status: spec approved (23 Dec 2026)
+Status: plan approved (23 Dec 2026), built on `feature/captain-selection`
 
 Not a step of `docs/online-plan.md`: a small feature between step 3 (multiplayer) and step 4 (login). Decided with Louis on 23 Dec 2026.
 
@@ -104,6 +104,8 @@ All with `seats [0, 1, 2]`, tasks `[3, 3, 3]`, seed 2, unless said otherwise. Wi
 10. Old messages keep the old name, and a message "Noa joined as Zed." links them (Louis, Q9a). Refused: no announcement; rewriting old messages.
 11. With no name order, a game replays as today. Only the fingerprint changes (follows from rule 4 and rule 5).
 12. How we will know it was a good idea: after the first game, ask the friends "Did the names and portraits make the station feel yours?" and "Did you always know who did what in the messages?"
+13. A game that is already over: tapping any card goes in to look, with no name step (Louis, at the coding plan). The rules accept no order after the end, so a friend who never joined could not get past the name step. Refused: the name step and a refusal.
+14. The random player of `public/test.js` also gives `name` orders, so the 20-game replay test covers names (Louis, at the coding plan). Refused: leave the random player as it is.
 
 ## Game manager reports
 ### Spec review 1 (23 Dec 2026, draft)
@@ -160,3 +162,20 @@ ASK PLAYERS:
 3. "Did anyone get stopped by a name being taken, and what did you do?"
 
 ## Coding plan
+Approved by Louis on 23 Dec 2026.
+
+**Slice 1: the state holds the names (nothing visible changes).** `S.names` (Louis, Mika, Noa) and `S.named` (three times false) go at the end of the state. Every message of `rules.js` and every new ship use `S.names[by]` instead of `CREW[by].name`. Test (example 9): one full game recorded with the old rules in `tests/fixtures/step3-game.json` (log, clues, ships, score, energy, ore, hull) is replayed identical. Files: `rules.js`, `test.js`, `tests/captain-selection.test.mjs`, the fixture. Try: a test game plays as before.
+
+**Slice 2: the order `name`.** `name: o => R.rename(o.by, o.text)` in `ACTIONS`. `nameProblem(by, text)`, exported from `rules.js`, gives `null` or the reason: `type`, `empty`, `long`, `letters`, `named`, `taken`. Letters: `/^[A-Za-zÀ-ÖØ-öø-ÿ]+$/`. `rename()` refuses when there is a reason, else writes the name, sets `named`, renames the seat's ships (not seat 0's) and says "Noa joined as Zed." or "mika joined.". Tests: examples 1, 2, 3, 4, 7, 8, one at a time, then 5 and 6 (they may already pass after slice 1). The random player of `test.js` also gives `name` orders. Files: `rules.js`, `replay.js`, `test.js`, the test file. Try: the tests only.
+
+**Slice 3: the join page.** One card per playing seat: portrait in the seat's colour, or a circle with the first letter if the picture is missing. Tap an unnamed card: a name box with the focus, Enter or Join, the reason under the box, Join grey while the name would be refused. `session.js`: `openGame(row)` no longer needs a seat (it loads the orders and rebuilds the game, so the lobby can read the names), `join(seat, text)` sends `name` for that seat and waits for the verdict, the seat is remembered only once the name is accepted. The cards are drawn again every second. A game already over: any card goes in, no name step. Files: `lobby.js`, `session.js`, `main.js`, the CSS. Try: two tabs of `game.html?test=fast`, name Noa "Zed" in one, see "Noa joined as Zed." and "Zed 1" in the other, then type "zed" for Mika: "Zed is already taken".
+
+**Slice 4: every name on the screen (for Louis to write).** About 9 places in `console.js`, `sheets.js`, `tech.js`, `order.js` read `R.CREW[i].name`: they become `esc(R.S.names[i])`. Try: the Crew sheet, the ranking, "set by" in Tech, "Zed 1, Zed's ship", "you are Zed".
+
+**Orders.** One new: `name {by, text}`, refused as listed in Rules and numbers. No change to the database: `type` accepts any text of 1 to 20 characters.
+
+**Replay.** `EXPECTED` in `test.js` changes: the state holds two more keys (slice 1), and the random player gives `name` orders (slice 2).
+
+**The choice that matters most.** `session.js` opens the game before the seat is known, the lobby only reads `S` and calls `join()`. Not taken: the lobby loads the orders and calls `replay()` itself, a second door to `S`, and a copy of the code that waits for the verdict.
+
+**Risks and what is left out.** At real speed Join can say "Sending…" for up to about 15 s (each step runs 15 s late). An "é" typed as "e" plus an accent mark is refused ("Letters only"): left as is, it would change the rule. Anyone with the link can still take any seat. Left out: portraits elsewhere, renaming, undo.
