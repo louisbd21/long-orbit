@@ -1,5 +1,5 @@
 # Own colour: each commander's ships in their colour
-Status: draft
+Status: spec approved (23 Dec 2026)
 
 ## Question this feature answers
 Does each commander recognise their own ships at a glance?
@@ -12,7 +12,7 @@ Today, on Mika's phone, her ships are pink on the map but yellow in the rack, in
 - Go back to their own colour by picking "Own colour" in the garage.
 
 ## Rules and numbers
-Screen only. No new order, no change to `rules.js` mechanics, no change to `replay.js`.
+Screen only. No new order, no rule change, no change to `replay.js`. One name changes in `rules.js`: `PAINT[0]` "Butter" becomes "Own colour". The game saves only the paint number, so the replay and the test code stay the same.
 
 - Colours stay as they are: `CREW` Louis `#ffd35c`, Mika `#ff9fb8`, Noa `#8fdcf5`.
 - The paint list keeps 6 entries, same numbers. Only entry 0 changes:
@@ -27,7 +27,7 @@ Screen only. No new order, no change to `rules.js` mechanics, no change to `repl
   | 5 | Petrol `#1f7f86` | Petrol, unchanged |
 
 - The colour of a ship = its commander's colour if `paint` is 0, otherwise the paint's colour.
-- That one colour is used in all five places: the 3D ship on the map, the rack at the bottom, the fleet list, the ship you drag, the garage stand (and the other ships in the hangar).
+- That one colour is used in all six places: the 3D ship in flight on the map, the ship docked at the station, the rack at the bottom, the fleet list, the ship you drag, the garage stand (and the other ships in the hangar).
 - New ships still start with `paint: 0`. The paint order (`paint`, `{ship, color}`) and `repaint()` stay the same.
 - Any paint may be picked, also one equal to a friend's colour (Ice = Noa's blue).
 
@@ -39,8 +39,9 @@ Game with seats `{0,1,2}`: ships 0 and 1 are Louis's, 2 and 3 Mika's, 4 and 5 No
 3. **Mika paints.** Mika gives `paint {ship: 2, color: 4}`. On all three devices, ship 2 is Plum `#8a5a9e` on the map. On Mika's phone it is Plum in the rack, the list and the garage. Ship 3 stays pink.
 4. **Mika goes back.** Mika gives `paint {ship: 2, color: 0}`. Ship 2 is pink again everywhere. The garage paint category reads "Own colour".
 5. **A friend's colour is allowed.** Noa gives `paint {ship: 4, color: 0}`: blue `#8fdcf5`. Mika gives `paint {ship: 3, color: 2}` (Ice): also `#8fdcf5`. Both ships look blue on the map. Tapping ship 3 shows "Mika 2, Mika's ship".
-6. **Third ship.** After "Third ship" is researched, ship 7 "Mika 3" appears pink in Mika's rack and on the map.
-7. **Replay unchanged.** The test page (`test.html`) gives the same code as before this feature. `node tests/run.mjs` and `node --test "tests/*.test.mjs"` pass with no change to `EXPECTED`.
+6. **Docked.** Ship 2 painted Plum (`paint {ship: 2, color: 4}`), then it docks: Plum at the dock on all three devices, never pink.
+7. **Third ship.** After "Third ship" is researched, ship 7 "Mika 3" appears pink in Mika's rack and on the map.
+8. **Replay unchanged.** The test page (`test.html`) gives the same code as before this feature. `node tests/run.mjs` and `node --test "tests/*.test.mjs"` pass with no change to `EXPECTED`.
 
 ## When things go wrong
 - **Absence:** nothing to do. The colour is read from `S` when the page draws.
@@ -49,7 +50,7 @@ Game with seats `{0,1,2}`: ships 0 and 1 are Louis's, 2 and 3 Mika's, 4 and 5 No
 
 ## On the screen
 - Rack, fleet list, drag ghost: the wings of the small ship icon use the ship's colour.
-- Map: the 3D ship uses the ship's colour (today: always the commander's colour).
+- Map: the 3D ship in flight and the ship docked at the station use the ship's colour (today: always the commander's colour).
 - Garage: the stand and the other ships in the hangar use the ship's colour. The first swatch is named "Own colour" and shows the colour of the commander of the ship on the stand.
 - Phone: no layout change.
 
@@ -64,6 +65,7 @@ Game with seats `{0,1,2}`: ships 0 and 1 are Louis's, 2 and 3 Mika's, 4 and 5 No
 - **Once painted, the paint shows everywhere, on every device** (Louis, 23 Dec). Replaces the multiplayer decision "paint shows only in the garage". Why: painting means something others can see. Refused: commander's colour everywhere with paint only in the garage; no paint at all; an icon mixing both colours.
 - **Paint 0 "Butter" becomes "Own colour"** (Louis, 23 Dec). Why: same paint numbers, so no rule change, same replay, same test code; Butter was Louis's colour anyway. Refused: a 7th paint "Own colour" that new ships start on (changes the rules and the test code).
 - **Any paint allowed, even a friend's colour** (Louis, 23 Dec). Why: three friends won't confuse each other on purpose; tapping a ship shows its owner. Refused for now: hiding friends' colours, a ring in the commander's colour.
+- **Game manager review 1** (Louis, 23 Dec): yes to finding 1 (docked ships added, example 6), yes to finding 2 (wording: one name changes in `rules.js`). Finding 3 refused: the first swatch stays "Own colour", its swatch already shows the colour and a longer name may not fit on a phone.
 - **How we will know it worked:** in the next three-device test, each friend points to their own ships without tapping them.
 
 ## Game manager reports
