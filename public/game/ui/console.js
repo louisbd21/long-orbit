@@ -3,7 +3,7 @@
 import * as R from '../../rules.js';
 import { $, put, esc } from '../dom.js';
 import { local, garage, message } from '../local.js';
-import { give, nextStep, clockTime, me, sinceLastOrder } from '../session.js';
+import { give, clockTime, me } from '../session.js';
 import { dial, shipIcon, PROBE_ICON } from '../icons.js';
 import { W } from '../world/kit.js';
 import { V, seatBack } from '../world/camera.js';
@@ -14,9 +14,6 @@ export function drawTime() {
   const S = R.S;
   $('vDay').textContent = 'Day ' + R.day();
   $('vHour').textContent = String(Math.floor(S.t % 24)).padStart(2, '0') + ':00';
-  // In real minutes: the only real time on screen with the raid's clock time
-  const ms = nextStep();
-  $('vNext').textContent = S.over ? '' : ms < 60000 ? 'Next step in <1 min' : `Next step in ${Math.ceil(ms / 60000)} min`;
 }
 
 export function drawGauges() {
@@ -72,20 +69,6 @@ export function drawKeys() {
   $('kT').textContent = list.filter(t => t.done).length + '/' + list.length;
   $('kTodo').classList.toggle('ping', S.boost[me()] && local.sheet !== 'shTodo');
   $('kP').textContent = S.score[me()];
-}
-
-// The strip at the top: every commander who plays, their points and their list today
-export function drawStrip() {
-  const S = R.S;
-  const narrow = W.w < 561;
-  put($('crewStrip'), S.todo.map((list, i) => {
-    if (!list.length) return ''; // a seat that does not play
-    const name = narrow ? R.CREW[i].name[0] : R.CREW[i].name;
-    const done = list.filter(t => t.done).length;
-    const ms = sinceLastOrder(i);
-    const ago = ms === null ? '' : ` <small class="ago">last order ${ms < 3600000 ? Math.max(1, Math.round(ms / 60000)) + ' min' : Math.round(ms / 3600000) + ' h'} ago</small>`;
-    return `<span style="--c:${R.CREW[i].color}"${i === me() ? ' class="me"' : ''}><b>${name}</b> ${S.score[i]} <small>${done}/${list.length}</small>${ago}</span>`;
-  }).join(''));
 }
 
 // Raid alert, red strip, and a ship's question

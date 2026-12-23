@@ -1,5 +1,5 @@
 # Top bar: day and hour only
-Status: spec approved
+Status: plan approved
 
 ## Question this feature answers
 Does a calmer top bar make the game feel cleaner without players losing track of each other?
@@ -100,3 +100,15 @@ ASK PLAYERS
 - Finding 5: no text on the screen says "at the next step" (searched `public/game` and `rules.js`). Only a code comment does. Nothing to change.
 
 ## Coding plan
+Approved by Louis on 23 Dec 2026. Branch `feature/top-bar`.
+
+Screen only: no new order, no change to `rules.js` or `replay.js`, `EXPECTED` in `public/test.js` unchanged. There is no rule to test through `replay()`, so each slice is checked by: both test commands pass with `EXPECTED` unchanged, the page loads with no console error (computer and 390 px), and a check by eye.
+
+1. **"Next step in X min" goes.** Example 1. `game.html` (`#vNext`), `ui/console.js` (`drawTime`, `nextStep` import), `session.js` (`nextStep` export, `nextStepIn` import), `cockpit.css` (`#top #vNext`). Try: the plate shows only "Day 1 00:00", narrower.
+2. **The commanders strip goes.** Examples 3 and 6. `game.html` (`#crewStrip`), `ui/console.js` (`drawStrip`, `sinceLastOrder` import), `ui/panels.js` (import and call: a leftover import would stop the page loading), `cockpit.css` (`#crewStrip` rules). `sinceLastOrder` stays in `session.js`. Try: the Crew sheet shows the numbers of example 3.
+3. **Phone layout goes back up.** Examples 4 and 5. `dash.css`: delete the last block (strip pushes `#where` 86 px, `#sys` 82 px, `#alerts` 136 px), so 64, 60 and 118 px written just above apply again. Louis writes this one, Claude reviews.
+
+- **Choice that matters most:** delete the code, do not hide it with `display: none`. Hidden, `drawStrip()` would still run and the phone CSS would keep offsets for nothing.
+- **Kept:** `nextStepIn` in `clock.js`, it has a test in `tests/clock.test.mjs`. Removed: the `nextStep` helper in `session.js`, unused.
+- **Risk:** a forgotten import breaks the page. Checked in headless Chrome with a fake `net.js` in the scratchpad, never the real database.
+- **Left out:** "Offline" mark, "last order X ago" in the Crew sheet, any new plate look.
