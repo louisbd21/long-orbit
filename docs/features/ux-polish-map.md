@@ -21,7 +21,7 @@ NEXT         part 1 = the order card: sum up and write its spec once NOW is empt
              buttons ("Out of range", "refitting") stay as today unless Louis says otherwise
 LATER        part 2 and 3: the word list, one name per thing (Crew/Commanders,
              My list/real-life list, Fleet/Garage/hangar, the three "Back to..."); what to hide on the console
-             (next-step timer, "per game day" lines, tab labels); the Tuning box and its "show the whole map" cheat; tone (captain or not)
+             ("per game day" lines, tab labels; next-step timer and commanders strip: done in top-bar.md); the Tuning box and its "show the whole map" cheat; tone (captain or not)
 FOG          tips: shorten, or remove some? phone vs computer
 OUT          new game features. Layout and visual redesign (step 3 phone strip, tech tree UX review in the backlog).
              rules.js text until step 3: it is inside S, so it changes the fingerprint and EXPECTED

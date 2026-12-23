@@ -26,8 +26,8 @@
 12. (23 Dec) After playing it online, the game feels slow to watch, but it stays at 1 game day = 8 real hours for now. What each action takes in real time, and the ways to speed it up: `docs/time-table.md`.
 13. (23 Dec) The `game-manager` agent runs on Sonnet (`model: sonnet` in `.claude/agents/game-manager.md`) to use fewer tokens. Its last three reviews on Opus cost 0.4 M to 3.9 M tokens re-read each. Check its next spec review against the earlier ones: if its judgement drops, go back to Opus.
 14. (23 Dec) Own colour: spec approved in `docs/features/own-colour.md`. Each ship shows in its commander's colour everywhere (map, dock, rack, list, garage) until it is painted, then its paint shows everywhere on every device. Paint 0 "Butter" becomes "Own colour". Screen only. Replaces the step 3 decision "paint shows only in the garage".
-
-15. (23 Dec) Captain selection, a small feature before step 4: `docs/features/captain-selection.md` (draft). The join page shows each seat's portrait, and each player gives their captain a name once, as a new order `name`, seen by all. Letters only, 12 at most, no two the same. Portraits in `public/game/art/captain-1.png` to `captain-3.png`.
+15. (23 Dec) Top bar simplified, screen only, spec approved (`docs/features/top-bar.md`): the time plate shows only the day and hour. "Next step in X min" and the commanders strip (points, lists, "last order X ago") go. Points and lists stay in the Crew sheet. After the first game with friends, ask if they missed knowing who played last: if yes, "last order X ago" comes back in the Crew sheet.
+16. (23 Dec) Captain selection, a small feature before step 4: `docs/features/captain-selection.md` (draft). The join page shows each seat's portrait, and each player gives their captain a name once, as a new order `name`, seen by all. Letters only, 12 at most, no two the same. Portraits in `public/game/art/captain-1.png` to `captain-3.png`.
 
 ## How the screen is built (steps 2b, 2c and 3)
 - `game/session.js` is the only door to S. `give('send', {ship, cell, safe})` sends the order to the database (`game/net.js`, the only file that talks to Supabase) and waits. The database gives it its id and its step (`tick`, written by a trigger from the database clock). The order counts only then: `give()` resolves to true or false once the rules have judged it, null if it was not sent.
@@ -64,6 +64,7 @@ Both are fixed. With those fixes also applied to the solo code, 200 of 200 test 
 - Bearings, as their own feature. Switched off in step 3.
 - New co-op features, once a first real game shows what is missing.
 - Balance for three commanders (multiplayer spec review 1): update `tests/balance.mjs` to 3 commanders, add a "real day" line to `docs/targets.md`, tune the numbers. Today: careful 59%, busy 15%, with no tasks 3%.
+- An "Offline" mark on the time plate when the phone loses the connection (top-bar spec review 1). Today "Offline: reconnecting…" shows only in the Crew sheet.
 - Tasks once per real day instead of every game day (8 real hours): review after the first games with friends.
 - Noise made clear for players, screen only (Louis, 23 Dec). Decisions so far in `docs/features/noise-map.md`. Paused at round 3, picked up after multiplayer, then the spec.
 - UX and UI polish: less text, one name per thing, screen only (Louis, 23 Dec). Decisions so far in `docs/features/ux-polish-map.md`. Paused at round 4 (order card almost settled), picked up later, then the spec.

@@ -456,18 +456,3 @@
     max-width: calc(100% - 44px);
   }
 }
-/* Phone: the commanders strip sits under the time plate, so the sector label and its button go lower */
-@media (max-width:560px) {
-  #crewStrip {
-    top: 42px;
-  }
-  #where {
-    top: 86px;
-  }
-  #sys {
-    top: 82px;
-  }
-  #alerts {
-    top: 136px;
-  }
-}

@@ -8,7 +8,7 @@
 import * as R from '../rules.js';
 import { applyOrder, replay, fingerprint } from '../replay.js';
 import { local, say, look, react } from './local.js';
-import { REAL, FAST, lag, playedStep, nextStepIn, newsSince } from './clock.js';
+import { REAL, FAST, lag, playedStep, newsSince } from './clock.js';
 import * as net from './net.js';
 
 // game.html?g=k7x2p opens that game. game.html?test=fast makes test games: 1 game day in 30 real seconds
@@ -209,9 +209,6 @@ export function clockTime(t) {
   const d = new Date(game.start - offset + t / R.STEP * game.ms);
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
-
-// Real ms until this phone runs the next step
-export const nextStep = () => nextStepIn(game.start, now() - lag(game.ms), game.ms);
 
 // Real ms since the last order of a commander, by the database clock. null if they gave none
 export function sinceLastOrder(by) {
