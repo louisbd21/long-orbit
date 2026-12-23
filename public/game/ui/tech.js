@@ -1,7 +1,6 @@
 /* The tech tree: pick a goal, the data brought home flows into it. */
 import * as R from '../../rules.js';
 import { $, put } from '../dom.js';
-import { begin } from '../local.js';
 import { give } from '../session.js';
 import { ICONS } from '../icons.js';
 
@@ -66,8 +65,7 @@ export function bindTech() {
   $('shTech').addEventListener('click', e => {
     const b = e.target.closest('[data-tech]');
     if (!b || b.disabled) return;
-    // Choosing a goal starts the clock, once you leave Tech
-    if (give('tech', {tech: b.dataset.tech})) begin();
+    give('tech', {tech: b.dataset.tech});
     drawTech();
   });
 }

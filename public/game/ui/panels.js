@@ -1,7 +1,7 @@
 /* Redraws all the HTML panels. Called about 8 times a second, and right after a section changes. */
 import { local, garage } from '../local.js';
 import { drawGarage } from '../garage/panel.js';
-import { drawTime, drawGauges, drawBays, drawNav, drawKeys, drawAlerts, drawMessage, drawWhere, drawEnd } from './console.js';
+import { drawTime, drawGauges, drawBays, drawNav, drawKeys, drawAlerts, drawMessage, drawWhere, drawEnd, drawAway } from './console.js';
 import { drawTasksOnNewDay, drawFleet, drawTodo, drawCrew } from './sheets.js';
 import { drawTech } from './tech.js';
 
@@ -23,4 +23,5 @@ export function drawPanels() {
   drawCrew();
   drawWhere();
   drawEnd();
+  drawAway();
 }

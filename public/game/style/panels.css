@@ -534,6 +534,39 @@ summary {
   }
 }
 
+/* While you were away: a short list, closed with one button */
+#away {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 60px 20px 40px;
+  background: #04191fc4;
+  z-index: 3;
+  overflow: auto;
+}
+#away>div {
+  max-width: 520px;
+  width: 100%;
+}
+#away h2 {
+  font-size: clamp(24px,4vw,34px);
+  margin-bottom: 12px;
+}
+#away ul {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+#away li {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #04242a;
+  font-size: 15px;
+}
+
 /* Win and lose screen */
 #end {
   position: absolute;

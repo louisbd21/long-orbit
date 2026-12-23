@@ -13,12 +13,15 @@ const GAMES = Number(process.argv[2]) || 200, SAVE = process.argv.includes('--sa
 const FILE = new URL('./balance-baseline.json', import.meta.url);
 const MAX_DAYS = 20;
 
-// every: game hours between two visits. maxRisk: highest crash risk the player accepts.
+// gaps: game hours between two visits, used in turn. maxRisk: highest crash risk the player accepts.
 // smart: false plays at random, true looks for planets to harvest, then for life.
+// 1 real day = 72 game hours. Only "twice a day" and "real day" leave questions unanswered for 24 h.
 const PLAYERS = {
-  beginner: {every:8,  maxRisk:0.5,  smart:false},
-  busy:     {every:24, maxRisk:0.25, smart:true},  // comes once a game day
-  careful:  {every:4,  maxRisk:0.25, smart:true}
+  beginner:    {gaps:[8],  maxRisk:0.5,  smart:false},
+  busy:        {gaps:[24], maxRisk:0.25, smart:true},  // comes once a game day
+  careful:     {gaps:[4],  maxRisk:0.25, smart:true},
+  'twice a day': {gaps:[36], maxRisk:0.25, smart:true},  // 08:00 and 20:00
+  'real day':  {gaps:[15, 19.5, 10.5, 27], maxRisk:0.25, smart:true} // 07:30, 12:30, 19:00, 22:30
 };
 const TECH_ORDER = ['tank1', 'hull1', 'tank2', 'frames', 'tank3', 'sens1', 'eng1', 'hull2', 'eng2', 'ship3', 'sens2'];
 
@@ -34,10 +37,11 @@ function visit(p, tasksToday, roll){ // one visit: returns how many orders were 
   R.S.todo.forEach((t, i) => { if (i < tasksToday && !t.done) order({type:'task', task:i, done:true}); });
   if (R.S.boost) order({type:'boost', boost:R.S.noise > 60 ? 'hush' : 'data'});
 
+  for (const s of mine()) for (const cell of s.wrecks) order({type:'salvage', ship:s.id, cell, choice:R.S.ore < 60 ? 'ore' : 'log'});
   for (const s of mine().filter(s => s.ask)) {
     const can = R.options(s).map(([k]) => k);
-    const risk = s.ask.type === 'wreck' ? 0 : R.danger(R.S.cells[s.ask.cell]) * R.spec(s).armor;
-    const choice = [R.S.ore < 60 ? 'ore' : 'log', 'around'].find(k => can.includes(k)) ?? (risk > p.maxRisk / 2 && can.includes('home') ? 'home' : 'push');
+    const risk = R.danger(R.S.cells[s.ask.cell]) * R.spec(s).armor;
+    const choice = can.includes('around') ? 'around' : risk > p.maxRisk / 2 && can.includes('home') ? 'home' : 'push';
     order({type:'answer', ship:s.id, choice});
   }
   for (const s of mine().filter(s => s.st === 'lost')) order({type:'rebuild', ship:s.id});
@@ -85,10 +89,10 @@ function visit(p, tasksToday, roll){ // one visit: returns how many orders were 
 
 function play(seed, p, tasksPerDay){
   const roll = dice(seed * 7 + 1);
-  let visits = 0, empty = 0;
+  let visits = 0, empty = 0, next = 0;
   R.newGame({seed});
   while (!R.S.over && R.S.t < MAX_DAYS * 24) {
-    if (R.S.t % p.every === 0) { visits++; if (!visit(p, tasksPerDay, roll)) empty++; }
+    if (R.S.t >= next) { next += p.gaps[visits % p.gaps.length]; visits++; if (!visit(p, tasksPerDay, roll)) empty++; }
     R.step();
   }
   return {won:!!R.S.over?.won && R.S.over.by === 0, why:R.S.over?.why, day:R.day(), raids:R.S.raids, crashes:R.S.boom, empty:empty / visits};

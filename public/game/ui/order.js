@@ -1,7 +1,7 @@
 /* The holographic order card next to the chosen hex: what is there, and what you can do. */
 import * as R from '../../rules.js';
 import { $, put, esc } from '../dom.js';
-import { local, begin, say, tip } from '../local.js';
+import { local, say, tip } from '../local.js';
 import { give } from '../session.js';
 import { W, wp } from '../world/kit.js';
 import { V } from '../world/camera.js';
@@ -149,7 +149,6 @@ function orderGo(i) {
   const s = R.S.ships[local.ship];
   if (!p) return;
   if (!give('send', {ship: s.id, cell: local.sel, safe: i === 1})) return;
-  begin();
   V.shake = 1;
   local.sel = null;
   local.armed = null;
@@ -164,7 +163,7 @@ export function bindOrder() {
     if (b && !b.disabled) action(b);
   });
   on('[data-act]', b => {
-    if (b.dataset.act === 'harvest' && give('harvest', {cell: local.sel})) begin();
+    if (b.dataset.act === 'harvest') give('harvest', {cell: local.sel});
     if (b.dataset.act === 'garage') openGarage(local.ship, 'tank');
   });
   on('[data-ship]', b => local.ship = +b.dataset.ship);

@@ -71,28 +71,9 @@
   display: inline-block;
   min-width: 42px;
 }
-#speed {
-  display: flex;
-  gap: 2px;
-}
-#speed button {
-  width: 44px;
-  padding: 0;
-  border-radius: 8px;
-  background: transparent;
-  display: grid;
-  place-items: center;
-}
-#speed svg {
-  width: 18px;
-  height: 18px;
-  fill: var(--ink2);
-}
-#speed [aria-pressed=true] {
-  background: var(--ink);
-}
-#speed [aria-pressed=true] svg {
-  fill: #fff;
+#top #vNext {
+  font-size: 13px;
+  min-width: 0;
 }
 
 /* Raid alert, ship questions and messages */
@@ -118,6 +99,29 @@
   justify-items: center;
   gap: 8px;
 }
+/* An open wreck: calmer than a question, the ship does not stop */
+#wreck {
+  background: #04242af2;
+  border: 2px solid var(--you);
+  border-radius: 4px 14px 4px 14px;
+  padding: 10px 14px;
+  max-width: 520px;
+}
+#wreck p {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+#wreck b {
+  color: var(--you);
+}
+#wreckB {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#wreckB button {
+  flex: 1 1 150px;
+}
 #ask {
   position: absolute;
   left: 50%;
@@ -136,6 +140,12 @@
 }
 #ask b {
   color: var(--you);
+}
+#ask small {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--soft);
 }
 #askB {
   display: flex;

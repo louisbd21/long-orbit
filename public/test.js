@@ -7,14 +7,15 @@ import * as R from './rules.js';
 import { applyOrder, replay, fingerprint } from './replay.js';
 
 const GAMES = 20, TICKS = 12 * 48; // 12 game days of 48 half-hours
-export const EXPECTED = '8990a94c'; // the code of all 20 games on the machine where this was written
+export const EXPECTED = '5a8af883'; // the code of all 20 games on the machine where this was written
 
 function dice(seed){ return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function wishes(roll){ // what the test player wants to do now
   const S = R.S, out = [], pick = a => a[Math.floor(roll() * a.length)], chance = p => roll() < p;
   for (const s of S.ships.filter(s => s.by === 0)) {
-    if (s.ask && chance(0.4)) out.push({type:'answer', ship:s.id, choice:pick(R.options(s))[0]});
+    if (s.ask && chance(0.03)) out.push({type:'answer', ship:s.id, choice:pick(R.options(s))[0]}); // low, so some questions wait 24 h and time out
+    for (const cell of s.wrecks) if (chance(0.1)) out.push({type:'salvage', ship:s.id, cell, choice:pick(['ore', 'log'])});
     if (R.free(s) && chance(0.3)) {
       const goals = S.cells.filter(c => c.by === 0 && c.vis < 2 && R.dist(c, S.cells[R.DOCK[0]]) <= R.spec(s).range);
       if (goals.length) out.push({type:'send', ship:s.id, cell:pick(goals).id, safe:chance(0.6)});
@@ -71,7 +72,7 @@ export async function runTests(report){
   await check('Orders that arrive in a mixed-up sequence change nothing', () => failing(g => { const roll = dice(g.setup.seed), mixed = g.orders.map(o => [roll(), o]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return fingerprint(replay(g.setup, mixed, g.end)) === g.code; }));
   await check('Another browser, simulated here, gets the same games', () => failing(g => onOtherBrowser(() => fingerprint(replay(g.setup, g.orders, g.end))) === g.code));
   await check('Impossible orders are refused and change nothing', () => {
-    const bad = [{type:'cheat'}, {type:'constructor'}, {type:'send', ship:99, cell:5}, {type:'send', ship:2, cell:300}, {type:'send', ship:0, cell:-1}, {type:'send', ship:0}, {type:'install', ship:0, slot:'tank', part:3}, {type:'install', ship:0, slot:'wings', part:0}, {type:'answer', ship:0, choice:'around'}, {type:'tech', tech:'laser'}, {type:'probe', angle:'left'}, {type:'task', task:12, done:true}, {type:'boost', boost:'win'}, {type:'harvest', cell:539}, {type:'paint', ship:0, color:77}, {type:'bearing', mate:5}, {type:'shield', by:1}];
+    const bad = [{type:'cheat'}, {type:'constructor'}, {type:'send', ship:99, cell:5}, {type:'send', ship:2, cell:300}, {type:'send', ship:0, cell:-1}, {type:'send', ship:0}, {type:'install', ship:0, slot:'tank', part:3}, {type:'install', ship:0, slot:'wings', part:0}, {type:'answer', ship:0, choice:'around'}, {type:'answer', ship:0, choice:'ore'}, {type:'salvage', ship:0, cell:5, choice:'ore'}, {type:'salvage', ship:2, cell:5, choice:'log'}, {type:'tech', tech:'laser'}, {type:'probe', angle:'left'}, {type:'task', task:12, done:true}, {type:'boost', boost:'win'}, {type:'harvest', cell:539}, {type:'paint', ship:0, color:77}, {type:'bearing', mate:5}, {type:'shield', by:1}];
     R.newGame({seed:1}); const before = fingerprint(), ok = bad.filter(o => applyOrder({by:0, ...o}));
     return ok.length ? 'accepted: ' + JSON.stringify(ok) : fingerprint() !== before ? 'the game changed' : '';
   });

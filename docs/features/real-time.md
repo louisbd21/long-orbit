@@ -1,5 +1,5 @@
 # Real time: one game day lasts 8 real hours
-Status: spec approved (Louis, 23 Dec 2026)
+Status: built (23 Dec 2026). Build review finding 1 (wrecks lost at the dock) becomes its own feature, later (Louis)
 
 ## Question this feature answers
 Is Long Orbit fun when you only drop in a few times a day?
@@ -78,7 +78,7 @@ Game started on 23 Dec at 10:00, real speed.
 - An open wreck shows in the same alert place as a question, without stopping the ship: "Kestrel found a wreck. Choose before it docks." with the two buttons. Also in the ship's card in the Fleet sheet.
 - The raid alert counts down from 30 h instead of 14 h, and adds the real clock time of the hit: "Raiders in 30 h (06:00)". It is the most dangerous timer, so it is the one that also gets real time.
 - The energy and ore gauges say "−24 per game day" instead of "−24 a day", so nobody reads a game day as a real day. Not "per 8 h": on this screen "h" always means game hours.
-- "While you were away": shown when the page opens and at least one message was written since the last visit. A short list, newest last, closed with one button. The time of the last visit is kept on this device only. The rules keep only the 30 newest messages (`S.log`), so after a very long absence the oldest ones are missing: the list then starts with "…and earlier events".
+- "While you were away": shown when the page opens, or when a hidden tab comes back (Louis, plan review), and at least one message was written since the last visit. A short list, newest last, closed with one button. The time of the last visit is kept on this device only. The rules keep only the 30 newest messages (`S.log`), so after a very long absence the oldest ones are missing: the list then starts with "…and earlier events".
 - "Start a new system" asks for confirmation.
 - Phone: the same texts. "Next step" stays on one line in the top plate.
 
@@ -103,7 +103,9 @@ Game started on 23 Dec at 10:00, real speed.
 - Noise during a raid warning stays as today: it may make raids too easy with a 30 h warning (second review finding 2). Decided: measure "raids per game" in the build review first, and fix it in the "counter the raid" feature if it drops a lot. Refused for now: "Energy lasts until 03:40", and faster first hours for a new player.
 - Timeout stays at 24 game hours (Louis, after game manager finding 2). Refused: 36 h, and choosing the danger behaviour at launch.
 - Timers stay in game hours like the rest of the screen. Only "next step" is in real minutes.
+- Build review finding 1, wrecks lost at the dock (busy wins 64 to 48): not fixed here. It becomes its own feature, reviewed later (Louis). Options seen: keep the wreck open until the ship launches again or crashes, with a warning on the order card before a launch loses it; or keep the rule and show when the ship docks.
 - To-do reset timing: later, in its own feature.
+- "While you were away" also appears when a hidden tab comes back, not only when the page opens, because phones often wake a tab without reloading it (Louis, plan review).
 
 ## Game manager reports
 ### Spec review, 23 Dec 2026
@@ -157,4 +159,60 @@ ASK PLAYERS
 2. "How many ship questions did you answer yourself, and how many answered themselves? Did you mind?"
 3. "Did you ever choose what to do with a wreck later than the visit when you saw it? Why?"
 
+### Build review, 23 Dec 2026
+VERDICT: good with risks
+
+In one sentence: the clock, the save, the 30 h raid warning and the timeout all work, but the rule that loses an open wreck when its ship docks takes 16 points of wins from the busy player and does the opposite of what this feature is for.
+
+Tests: all 13 `node --test` tests pass, `node tests/run.mjs` 7 of 7, device code 5a8af883. The bots now send `salvage`. Only the "twice a day" and "real day" bots ever reach the 24 h timeout.
+
+FINDINGS
+1. **Measured: wrecks are lost by anyone who is away (busy wins 64 to 48).** The busy bot loses 1.59 wrecks per game and salvages 0.44, so 78% are lost. Twice a day loses 92%, real day 40%, careful about 0%. A lost wreck docks only about 8.5 game hours (about 3 real hours) after it was found. Tested in memory: with wrecks salvaged at once and the old 14 h warning, busy wins 64%, exactly the baseline. So the ship flying on is harmless, and losing the wreck at the dock is the whole drop, about 3 times the luck range on the same seeds. Scene: the Kestrel finds a wreck at 10:00 during work, docks at 13:00, the player opens at 18:30: the 30 ore are gone, and the only lesson is "check your phone at work". The second spec review said finding 3 was fixed: wrong, it assumed a trip lasts longer than the gap between visits. Smallest fix: keep the open wreck through the dock until the ship launches again or crashes ("Choose before it flies again"). Rough test (ore only, at the next visit): busy 71%, real day 53%, twice a day 38%. Louis decides.
+2. **Measured: the raid warning does its job, and raids did not get too easy.** Raided % down at every level: busy 12 to 0, busy without tasks 24 to 2. Raids per game, careful with tasks: 2.2 to 1.8 (2.0 with the old warning), so not far below. With wrecks kept, the warning alone adds +7 wins for busy, +11 for busy without tasks, +10 for real day: at the edge of luck, and from fewer raid deaths (real day without tasks 23% to 2%), not from the careful player (+0). Nothing to fix. Left over: twice a day is still raided 10 to 17% once wrecks are kept (a 36 h gap is longer than the 30 h warning). That belongs to "counter the raid".
+3. **Measured: the twice-a-day player almost never decides.** Per game, 3.8 questions answer themselves and 0.19 are answered by the player: 95% by the timeout. Real day 5%, busy and careful 0%. "No safe way home, keep waiting" happens about 0.03 times per game. Louis chose 24 h knowing this risk: ask players (Q3) before changing anything.
+4. **Reasoned: the wreck alert gives no deadline.** "Choose before it docks" never says when. Goes away with fix 1. If not, add "docks in about 3 h".
+5. **Measured: targets missed for reasons outside this feature, unchanged.** Beginner wins 10% (target 20). Careful wins 78% with tasks, 45% without (33 points, target at most 10). Careful visits with nothing to do 30% (target 25). Bots still tick 3 tasks per game day, 9 per real day.
+
+NUMBERS (200 games per line, luck up to about 10 points)
+| What | Before | Now | Target |
+|---|---|---|---|
+| Careful wins, 3 tasks | 76 | 78 | 60 to 80 |
+| Busy wins, 3 tasks | 64 | **48** | at least 50 |
+| Real day wins, 3 tasks (new bot) | none | 42 (53 if wrecks are kept) | at least 50 suggested |
+| Twice a day wins, 3 tasks (new bot) | none | 19 (38 if wrecks are kept) | none |
+| Beginner wins, 3 tasks | 10 | 10 | at least 20 |
+| Win points lost without tasks: careful / busy | 33 / 48 | 33 / 27 (only because busy with tasks fell) | at most 10 |
+| Careful visits with nothing to do | 30% | 30% | at most 25% |
+| Raided %: busy / busy without tasks / careful without tasks | 12 / 24 / 3 | 0 / 2 / 1 | going down |
+| Raids per game, careful with tasks | 2.2 | 1.8 | not far below 2.2 |
+| Wrecks lost per game: busy / twice a day / real day | none (the ship waited) | 1.59 / 1.56 / 0.77 | close to 0 |
+
+ASK PLAYERS
+1. "Did a wreck ever disappear before you could choose? What did you think you had done wrong?"
+2. "When you saw 'Raiders in 30 h (06:00)', when did you think they would arrive?"
+3. "How many ship questions did you answer yourself, and how many answered themselves? Did you mind?"
+
+### Spec and rules check after the build, 23 Dec 2026
+A fresh agent compared the changes with this spec and `CLAUDE.md`. No rule broken, no case where replay and live play disagree. Fixed: "While you were away" was hidden under the end screen; a second batch of news could drop "…and earlier events"; a damaged save (an order whose step is not a whole number) played the whole game out on open. Small texts not written in the spec, chosen during the build: "X waited 24 h for orders and is coming home with N data.", "Next step in <1 min", "Back to the station", and the to-do hint "The list resets every game day, so every 8 real hours." Kept as is: the countdown "Comes home on its own" can be wrong if a probe reveals a new danger on the way home before the deadline; the ship then keeps waiting, the safe side.
+
 ## Coding plan
+Approved by Louis, 23 Dec 2026. Branch `feature/real-time`.
+
+**The idea:** the page no longer pushes time, it reads it. The save is the recipe (seed, start time, orders), and `replay()` rebuilds the game when the page opens.
+
+**Slices**
+1. **Real clock and save** (screen only). Test: started at 10:00, step 48 at 18:00, still 48 at 18:07 with "next step in 3 min"; the save opened at 02:00 the next day is rebuilt at step 96, "Day 3 00:00". Files: new `game/clock.js`, `session.js`, `local.js`, `main.js`, `console.js`, `game.html`, `sections.js`. Try: close and reopen the tab; `?test=fast`; Garage no longer stops time; "Erase the current game?".
+2. **While you were away.** Test: Kestrel sent at step 48, last visit at step 48, opened at step 96: the list holds "Kestrel is home with … data". Files: `rules.js` (counter `S.said`, +1 per message), `session.js`, `console.js`, `game.html`. Also shown when a hidden tab comes back.
+3. **Raid warning 30 h** (Louis writes it, Claude reviews). Test: a raid that starts at step T has not hit at T+59 and hits at T+60. Files: CONFIG, raid alert "Raiders in 30 h (06:00)", gauges "per game day".
+4. **Wrecks no longer stop the ship.** Tests: examples 6 and 7, a second `salvage` is refused, `answer ore` is refused. Files: `rules.js` (`s.wrecks`, `salvage()`), `replay.js`, alert and Fleet card, `balance.mjs` (bots send `salvage`), `test.js`.
+5. **Unanswered ship comes home.** Tests: examples 4, 5 and 9 (still asking at +47 steps, going home at +48; no safe way: still asking; answer at +47 wins, at +48 refused). Files: `rules.js` (`ask.at`, check in `step()`, `safeHome(s)` shared by the rule and the screen), `console.js`, `test.js`.
+
+**Orders**
+- New `salvage {ship, cell, choice}`. Refused if: game over, not your ship, ship not out, wreck not open on that ship, choice not `ore` or `log`.
+- `answer` no longer accepts `ore` or `log`. No order for the timeout, nor for a new game.
+
+**Replay: `EXPECTED` changes** in slices 2 (new number `S.said` in the state, same games), 3 (later raids), 4 (no stop at wrecks, the test player sends `salvage`), 5 (the test player answers 3% per step instead of 40%, so about 1 question in 4 times out). Not in slice 1: if it moves there, it is a bug.
+
+**Choice that matters most:** on open, rebuild once with `replay()`, then `step()` live as the clock passes, orders applied live and saved at once. Before any order, catch up with the clock. Not taken: rebuild from zero at every step and every click.
+
+**Risks and left out:** comets are off, so the timeout checks only dangerous hexes (comment left in the code). Device clock forward moves the game, backward makes it wait. Left out: to-do reset, database, old games list, "a day" inside rule messages. At the end: bot lines "twice a day" (36 h) and "real day" (15, 19.5, 10.5, 27 h) in `balance.mjs` for the build review.

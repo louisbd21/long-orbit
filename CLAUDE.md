@@ -18,12 +18,14 @@ Read `docs/online-plan.md` before any work: decisions, status, next steps. Read 
   - `rules.js`: all the game rules. No drawing, no clock, no storage
   - `replay.js`: rebuilds a game from its seed and its orders
   - `test.html`, `test.js`: the replay tests, in the browser
+  - `game.html`, `game/`: the game page. `game/session.js` is its only door to S, `game/clock.js` turns the real time into steps (1 game day = 8 real hours). `game.html?test=fast`: 1 game day = 30 real seconds, in its own save
 - `database/setup.sql`: the Supabase table and its rights
 - `tests/run.mjs`: the same tests in the terminal
+- `tests/*.test.mjs`: one test per game rule, through `replay()`. `tests/balance.mjs`: bots play many games
 - `reference/solo-prototype.html`: copy of the solo game (22 Dec 2026). Read only. Take the 3D view and the UI from here
 
 ## Commands
-- Test: `node tests/run.mjs` (Node 22.7 or later). Run it after every change to `rules.js` or `replay.js`.
+- Test: `node tests/run.mjs` and `node --test "tests/*.test.mjs"` (Node 22.7 or later). Run both after every change to `rules.js`, `replay.js` or `game/clock.js`.
 - See the site locally: `npx serve public`. Pages that use modules do not work by double-clicking the file.
 
 ## Workflow

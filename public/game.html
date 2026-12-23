@@ -35,24 +35,21 @@
   <button id="sys" class="line">Whole system</button>
   <div id="look"><button id="lkL" class="line"></button><button id="lkR" class="line"></button></div>
 
-  <!-- Top plate: day, hour and speed -->
+  <!-- Top plate: day, hour, and when the next step comes. Time never stops -->
   <div id="top">
     <h1 hidden>Long Orbit</h1>
     <div><b id="vDay">Day 1</b> <small id="vHour">00:00</small></div>
-    <div id="speed" role="group" aria-label="Game speed">
-      <button data-sp="0" id="sp0" aria-label="Pause"><svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button>
-      <button data-sp="1" id="sp1" aria-label="Play"><svg viewBox="0 0 18 18"><path d="M4 2l12 7-12 7z"/></svg></button>
-      <button data-sp="4" id="sp4" aria-label="Fast"><svg viewBox="0 0 18 18"><path d="M1 3l8 6-8 6zM9 3l8 6-8 6z"/></svg></button>
-    </div>
+    <small id="vNext"></small>
   </div>
 
   <!-- Raid alert and messages -->
-  <div id="alerts"><div id="raid" role="alert" hidden><p id="raidTxt"></p><button id="bShield"></button></div></div>
+  <div id="alerts"><div id="raid" role="alert" hidden><p id="raidTxt"></p><button id="bShield"></button></div><div id="wreck" role="status" hidden><p id="wreckT"></p><div id="wreckB"></div></div></div>
   <p id="say" aria-live="polite"></p>
 
   <!-- The order card next to the chosen hex, and the end screen -->
   <div id="order" hidden><button class="x" id="oX" aria-label="Close">×</button><div id="oInfo"></div><div id="oActs"></div></div>
   <div id="end" hidden><div><h2 id="endT"></h2><p id="endP"></p><div id="rank"></div><button id="bAgain">Start a new system</button></div></div>
+  <div id="away" hidden><div><h2>While you were away</h2><ul id="awayL"></ul><button id="bAway">Back to the station</button></div></div>
 
   <!-- Glass sheets -->
   <div class="sheet" id="shTodo" hidden>
@@ -61,7 +58,7 @@
     <p class="soft" id="todoNote"></p>
     <div id="tasks"></div>
     <div id="boost" class="acts" hidden><b>List finished. Pick one boost:</b><button data-boost="data">+8 data for the lab</button><button data-boost="probe">Refill the probe rack</button><button data-boost="hush">Noise −30</button></div>
-    <p class="soft" id="todoHint">Sample tasks: replace them with yours. In this fast version the list resets every game day.</p>
+    <p class="soft" id="todoHint">Sample tasks: replace them with yours. The list resets every game day, so every 8 real hours.</p>
   </div>
   <div class="sheet" id="shFleet" hidden>
     <button class="x" data-close aria-label="Close">×</button>

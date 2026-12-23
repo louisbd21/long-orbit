@@ -3,18 +3,20 @@
 import * as R from '../../rules.js';
 import { $, put, esc } from '../dom.js';
 import { local, garage, message } from '../local.js';
-import { give } from '../session.js';
+import { give, nextStep, clockTime } from '../session.js';
 import { dial, shipIcon, PROBE_ICON } from '../icons.js';
 import { W } from '../world/kit.js';
 import { V, seatBack } from '../world/camera.js';
-import { hours, signed, myShips, shipState } from './text.js';
+import { hours, signed, myShips, shipState, salvageButtons } from './text.js';
 import { openSheet, closeGarage, section, newSystem } from './sections.js';
 
 export function drawTime() {
   const S = R.S;
   $('vDay').textContent = 'Day ' + R.day();
   $('vHour').textContent = String(Math.floor(S.t % 24)).padStart(2, '0') + ':00';
-  document.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', local.speed === +b.dataset.sp));
+  // In real minutes: the only real time on screen with the raid's clock time
+  const ms = nextStep();
+  $('vNext').textContent = S.over ? '' : ms < 60000 ? 'Next step in <1 min' : `Next step in ${Math.ceil(ms / 60000)} min`;
 }
 
 export function drawGauges() {
@@ -22,8 +24,8 @@ export function drawGauges() {
   const r = R.rates();
   // name, value, how full, colour, line below, shown in red
   const gauges = [
-    ['Energy', Math.ceil(S.energy), S.energy / 200, S.energy < 40 ? '#ff6f59' : '#ffd35c', signed(r.energy) + ' a day', S.energy < 40],
-    ['Ore', Math.floor(S.ore), S.ore / 120, '#e3c3a6', signed(r.ore) + ' a day', false],
+    ['Energy', Math.ceil(S.energy), S.energy / 200, S.energy < 40 ? '#ff6f59' : '#ffd35c', signed(r.energy) + ' per game day', S.energy < 40],
+    ['Ore', Math.floor(S.ore), S.ore / 120, '#e3c3a6', signed(r.ore) + ' per game day', false],
     ['Hull', S.hull, S.hull / 100, S.hull < 40 ? '#ff6f59' : '#8fdcf5', 'of 100', S.hull < 40],
     ['Noise', Math.floor(S.noise), S.noise / 100, '#ff6f59', 'raid at 100', S.noise > 80]
   ];
@@ -79,14 +81,25 @@ export function drawAlerts() {
   $('ship').classList.toggle('side', !!local.sheet && local.sheet !== 'shTech');
   $('raid').hidden = !S.raid || over;
   if (S.raid) {
-    const left = hours(S.raid.at - S.t);
+    // The most dangerous timer, so it also gets the real clock time of the hit
+    const left = `${hours(S.raid.at - S.t)} (${clockTime(S.raid.at)})`;
     const harvester = S.cells.some(c => c.harv) ? ' and a harvester' : '';
     put($('raidTxt'), S.raid.shield ? `Raiders in ${left}. Shields are up.` : `Raiders in ${esc(left)}: −${S.raid.dmg} hull${harvester}`);
     $('bShield').hidden = S.raid.shield;
     $('bShield').textContent = `Raise shields, ${R.CONFIG.shieldCost} energy`;
     $('bShield').disabled = S.energy < R.CONFIG.shieldCost;
   }
+  drawWreck(over);
   drawAsk(over);
+}
+
+// An open wreck: the ship flies on, the choice waits until it docks
+function drawWreck(over) {
+  const s = myShips().find(x => x.wrecks.length);
+  $('wreck').hidden = !s || over;
+  if (!s) return;
+  put($('wreckT'), `<b>${s.name}</b> found a wreck. Choose before it docks.`);
+  put($('wreckB'), salvageButtons(s, s.wrecks[0]));
 }
 
 function drawAsk(over) {
@@ -114,10 +127,11 @@ function drawAsk(over) {
   if (!q) return;
   const c = S.cells[q.ask.cell];
   let what = `stopped in ring ${S.cells[q.pos].ring}. ${R.KINDS[c.kind].t} ahead, captain.`;
-  if (q.ask.type === 'wreck') what = 'found a wreck. We can only do one thing.';
   if (q.ask.type === 'comet') what = 'stopped. An ice comet is about to cross our path, captain.';
-  const aboard = q.data && q.ask.type !== 'wreck' ? ` ${q.data} data aboard.` : '';
-  put($('askT'), `<b>${q.name}</b> ${what}${aboard}`);
+  const aboard = q.data ? ` ${q.data} data aboard.` : '';
+  // The same safeHome() as the rule, so the screen never promises what the rules will not do
+  const alone = R.safeHome(q) ? `<small>Comes home on its own in ${hours(q.ask.at + R.CONFIG.askWait - S.t)}</small>` : '';
+  put($('askT'), `<b>${q.name}</b> ${what}${aboard}${alone}`);
   put($('askB'), R.options(q).map(([k, t]) => `<button data-ans="${k}" data-id="${q.id}" class="${k === 'push' ? 'risk' : ''}">${t}</button>`).join(''));
 }
 
@@ -172,18 +186,23 @@ export function drawEnd() {
   put($('rank'), R.CREW.map((c, i) => `<span style="--c:${c.color}">${c.name}<b>${S.score[i]}</b></span>`).join(''));
 }
 
+// What the rules wrote while this player was away, newest last
+export function drawAway() {
+  const a = local.away;
+  $('away').hidden = !a; // also above the end screen: it tells how the game ended
+  if (!a) return;
+  const lines = (a.earlier ? ['…and earlier events'] : []).concat(a.lines);
+  put($('awayL'), lines.map(t => `<li>${esc(t)}</li>`).join(''));
+}
+
 export function bindConsole() {
   const on = (id, selector, action) => $(id).addEventListener('click', e => {
     const b = e.target.closest(selector);
     if (b && !b.disabled) action(b);
   });
-  on('speed', '[data-sp]', b => {
-    if (R.S.over) return;
-    local.speed = +b.dataset.sp;
-    if (local.speed) local.begun = true;
-  });
   on('ask', '[data-ans]', b => give('answer', {ship: +b.dataset.id, choice: b.dataset.ans}));
   $('bShield').onclick = () => give('shield');
+  on('wreck', '[data-salvage]', b => give('salvage', {ship: +b.dataset.id, cell: +b.dataset.cell, choice: b.dataset.salvage}));
   on('keys', '[data-sheet]', b => {
     if (garage.on) closeGarage();
     openSheet(b.dataset.sheet);
@@ -197,4 +216,8 @@ export function bindConsole() {
     if (home) seatBack();
   });
   $('bAgain').onclick = newSystem;
+  $('bAway').onclick = () => {
+    local.away = null;
+    drawAway();
+  };
 }

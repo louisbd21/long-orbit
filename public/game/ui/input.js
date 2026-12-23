@@ -2,7 +2,7 @@
    drag a ship or a probe from the console, keyboard shortcuts. */
 import * as R from '../../rules.js';
 import { $ } from '../dom.js';
-import { local, garage, begin, say } from '../local.js';
+import { local, garage, say } from '../local.js';
 import { give } from '../session.js';
 import { shipIcon, PROBE_ICON } from '../icons.js';
 import { T, W } from '../world/kit.js';
@@ -30,7 +30,6 @@ export function arm(k) {
 function shoot(angle) {
   if (angle === null) return;
   if (give('probe', {angle})) {
-    begin();
     V.shake = 0.6;
     say('Probe away.');
   } else {
@@ -329,12 +328,6 @@ function bindKeys() {
       local.armed = null;
       beam(null);
       if (local.sheet) openSheet(local.sheet);
-    }
-    if (k === ' ' && !e.target.closest('button,summary')) {
-      e.preventDefault();
-      if (R.S.over) return;
-      local.speed = local.speed ? 0 : 1;
-      local.begun = true;
     }
   });
 }

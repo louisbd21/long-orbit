@@ -19,6 +19,7 @@ const ACTIONS = {
   send:    o => withShip(o, s => withCell(o, c => c.id !== R.DOCK[s.by] && R.send(s, c.id, o.safe === true))),
   recall:  o => withShip(o, s => R.recall(s)),
   answer:  o => withShip(o, s => R.answer(s, o.choice)),
+  salvage: o => withShip(o, s => Number.isInteger(o.cell) && R.salvage(s, o.cell, o.choice)),
   rebuild: o => withShip(o, s => R.rebuild(s)),
   install: o => withShip(o, s => Object.hasOwn(R.MODS, o.slot) && !!item(R.MODS[o.slot].list, o.part) && R.install(s, o.slot, o.part)),
   paint:   o => withShip(o, s => Number.isInteger(o.color) && R.repaint(s, o.color)),

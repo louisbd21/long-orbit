@@ -5,6 +5,10 @@ export const hours = h => h < 1 ? '<1 h' : Math.round(h) + ' h';
 export const signed = n => (n >= 0 ? '+' : '−') + Math.abs(Math.round(n));
 export const hexes = n => n + (n === 1 ? ' hex' : ' hexes');
 
+// The two choices of an open wreck, as [choice, button text]
+export const SALVAGE = [['ore', 'Take the metal, +30 ore'], ['log', 'Read the flight log, rule out a ring']];
+export const salvageButtons = (s, cell) => SALVAGE.map(([k, t]) => `<button class="line" data-salvage="${k}" data-id="${s.id}" data-cell="${cell}">${t}</button>`).join('');
+
 // Mika's and Noa's ships are bots: the screen only lists yours.
 export const myShips = () => R.S.ships.filter(s => !s.by);
 

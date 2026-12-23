@@ -23,7 +23,10 @@
 - Living planet: rings 9 to 13.
 - Ice comets: switched off (`COMETS`). When on: about one every 15 h, 3 at most, straight line, one hex every 2 h, 40% crash risk, +15 energy if the ship survives.
 - Probes: rack of 3, one back every 10 h, 6 energy, 7 hexes in a straight line. They show dangers and give warm or cold readings, turned into percentages with Bayes' rule. They can be wrong. Only a ship confirms.
-- Ships: fuel = twice the range. Straight route or detour, with a crash risk. A ship stops and asks when it meets an unexpected danger.
+- Time (online, 23 Dec 2026): 1 game day = 8 real hours, one step of 0.5 game hour every 10 real minutes, even with the page closed. No pause.
+- Ships: fuel = twice the range. Straight route or detour, with a crash risk. A ship stops and asks when it meets an unexpected danger. With no answer for 24 game hours (`askWait`), it comes home on the shortest way with no known danger, if that fits its fuel. Otherwise it keeps waiting. It never takes a risk on its own.
+- Wrecks: surveying one no longer stops the ship. The choice (+30 ore, or a flight log that rules out a ring) stays open with order `salvage` until the ship docks or crashes, then it is lost.
+- Raids: announced 30 game hours (10 real hours) before they hit (`raidWarn`).
 - Crash per hex: asteroids 24%, raider nest 12%, ion storm 6%. A crash loses the data aboard. Rebuild costs 40 ore and the ship keeps its modules (to test: should they be lost?).
 - Tech: 11 technologies in 3 columns. Pick a goal, the data brought home flows into it. Tech unlocks modules, ore fits them.
 - Garage: 4 slots per ship plus paint. Load limit 5 (7 with Strong frames). Parts already bought can be swapped for free. Only docked ships can be changed.

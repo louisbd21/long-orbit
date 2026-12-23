@@ -1,12 +1,12 @@
 /* The glass sheets: fleet, real-life list, commanders and clues. Buttons call give(). */
 import * as R from '../../rules.js';
 import { $, put, esc } from '../dom.js';
-import { local, begin, say } from '../local.js';
+import { local, say } from '../local.js';
 import { give } from '../session.js';
 import { taskText, renameTask } from '../tasks.js';
 import { shipIcon, PROBE_ICON } from '../icons.js';
 import { V } from '../world/camera.js';
-import { hours, myShips, shipState } from './text.js';
+import { hours, myShips, shipState, salvageButtons } from './text.js';
 import { openGarage, newSystem } from './sections.js';
 import { arm } from './input.js';
 
@@ -28,7 +28,8 @@ function shipCard(s) {
   const state = `<span class="${s.ask || s.st === 'lost' ? 'hot' : 'soft'}">${shipState(s)}${where}</span>`;
   const data = s.st === 'out' ? `<strong>${s.data}<small>data aboard</small></strong>` : '';
   const gauge = s.st === 'lost' ? '' : `<div class="fuel"><span>Fuel</span><div class="bar"><i style="width:${fuel / full * 100}%"></i></div><span>${fuel} of ${full}</span></div>`;
-  return `<li class="ship"><div class="top">${shipIcon(s)}<div><b>${s.name}</b>${state}</div>${data}</div>${gauge}<div class="row">${shipButtons(s)}</div></li>`;
+  const wrecks = s.wrecks.map(cell => `<p class="soft">Open wreck: choose before ${s.name} docks.</p><div class="row">${salvageButtons(s, cell)}</div>`).join('');
+  return `<li class="ship"><div class="top">${shipIcon(s)}<div><b>${s.name}</b>${state}</div>${data}</div>${gauge}${wrecks}<div class="row">${shipButtons(s)}</div></li>`;
 }
 
 export function drawFleet() {
@@ -124,9 +125,10 @@ export function bindSheets() {
   $('tasks').oninput = e => {
     if (e.target.type === 'text') renameTask(+e.target.dataset.i, e.target.value);
   };
+  on('shFleet', '[data-salvage]', b => give('salvage', {ship: +b.dataset.id, cell: +b.dataset.cell, choice: b.dataset.salvage}));
   on('boost', '[data-boost]', b => give('boost', {boost: b.dataset.boost}));
   on('crew', '[data-bear]', b => {
-    if (give('bearing', {mate: +b.dataset.bear - 1})) begin();
+    give('bearing', {mate: +b.dataset.bear - 1});
   });
   $('bRepair').onclick = () => give('repair');
   $('bReveal').onclick = () => local.reveal = !local.reveal;

@@ -1,7 +1,7 @@
 /* Moving between the map, the sheets, the garage and Tech, and starting a new system. */
 import * as R from '../../rules.js';
 import { $ } from '../dom.js';
-import { local, garage, holdTime, releaseTime } from '../local.js';
+import { local, garage } from '../local.js';
 import { startGame } from '../session.js';
 import { loadTasks } from '../tasks.js';
 import { W, wipe } from '../world/kit.js';
@@ -24,9 +24,6 @@ export function openSheet(id) {
   const tech = local.sheet === 'shTech';
   if (tech === local.inTech) return;
   local.inTech = tech;
-  // Time stops in Tech, like in the garage
-  if (tech) holdTime();
-  else releaseTime();
   $('ship').classList.toggle('intech', tech);
   W.size = null;
 }
@@ -43,7 +40,6 @@ export function openGarage(id, cat) {
   garage.on = true;
   garage.pre = null;
   enterHangar(garage.cat);
-  holdTime();
   local.fresh = false;
   $('ship').classList.add('ingarage');
   $('garage').hidden = false;
@@ -54,7 +50,6 @@ export function closeGarage() {
   garage.on = false;
   $('garage').hidden = true;
   $('ship').classList.remove('ingarage');
-  releaseTime();
   W.size = null;
   local.ship = garage.ship;
   W.r.shadowMap.enabled = false;
@@ -76,11 +71,13 @@ export function section(k) {
   drawPanels();
 }
 
-// A new game with a new seed. The 3D world is kept: only what shows S is reset
+// A new game with a new seed, starting now. One game per browser, so the old one is erased.
+// The 3D world is kept: only what shows S is reset
 export function newSystem() {
+  if (!confirm('Erase the current game?')) return;
   if (local.sheet) openSheet(local.sheet);
   startGame(loadTasks());
-  Object.assign(local, {speed: 0, held: null, begun: false, sel: null, reveal: false, fresh: false, armed: null, ship: 0, note: null, tipped: false});
+  Object.assign(local, {sel: null, reveal: false, fresh: false, armed: null, ship: 0, note: null, tipped: false, away: null});
   garage.ship = 0;
   resetHangar();
   W.key.intensity = 0.12;

@@ -4,7 +4,7 @@
 import * as R from '../rules.js';
 import { $ } from './dom.js';
 import { garage } from './local.js';
-import { startGame, advance } from './session.js';
+import { openGame, catchUp, leave, comeBack } from './session.js';
 import { loadTasks } from './tasks.js';
 import { W, calm } from './world/kit.js';
 import { buildWorld } from './world/scene.js';
@@ -64,10 +64,10 @@ function render(now, dt) {
 }
 
 function frame(now) {
-  // At most 0.1 s per frame, so a tab that was hidden does not jump hours ahead
+  // dt only moves the animations. Game time comes from the real clock
   const dt = Math.min(0.1, (now - last) / 1000 || 0);
   last = now;
-  advance(dt);
+  catchUp();
   render(now, dt);
   requestAnimationFrame(frame);
 }
@@ -77,7 +77,7 @@ function start() {
     $('say').textContent = 'The 3D library did not load. Check your connection and reload.';
     return;
   }
-  startGame(loadTasks());
+  openGame(loadTasks());
   buildWorld($('view'));
   bindConsole();
   bindOrder();
@@ -88,6 +88,7 @@ function start() {
   bindInput();
   drawTasks();
   drawPanels();
+  document.addEventListener('visibilitychange', () => document.hidden ? leave() : comeBack());
   requestAnimationFrame(frame);
 }
 

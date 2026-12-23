@@ -21,6 +21,7 @@ export const CONFIG = {
   // ships
   launchCost: 4, refit: 3, rebuild: 40, load: 5, loadPlus: 2,
   hazard: {belt:0.24, nest:0.12, storm:0.06}, stormDelay: 6, nestNoise: 25,
+  askWait: 24, // game hours a ship waits for an answer, then comes home if a safe way fits its fuel
   comet: {first:14, every:15, max:3, hours:2, crash:0.4, ice:15},
   // probes: reach, chance to be right, chance of a false alarm, width
   rack: 3, reload: 10, probeCost: 6, probeNoise: 3, probeHours: 0.45,
@@ -29,7 +30,7 @@ export const CONFIG = {
   data: {hex:1, planet:5, wreck:4, belt:2, storm:2, nest:3},
   // harvesters, raiders
   harvCost: 30, harvYield: {gas:20, rock:18, belt:12}, harvNoise: 3,
-  raidWarn: 14, raidDamage: 34, raidGrowth: 10, shieldCost: 25, shieldBlock: 0.8, repairCost: 20, repairHull: 15,
+  raidWarn: 30, raidDamage: 34, raidGrowth: 10, shieldCost: 25, shieldBlock: 0.8, repairCost: 20, repairHull: 15,
   // crew and to-do list
   bearingCost: 12, bearingHours: 10, bearingWait: 72, bearingSure: 0.8,
   taskEnergy: 5, taskMax: 3, mateTaskChance: 0.7,
@@ -121,7 +122,9 @@ export function spec(s, mods = s.mods){ // a ship's qualities come from its modu
   if (s.by) return {range:Math.min(13, 4 + Math.floor(day() / 2)), hours:1.5, noise:2, armor:0.3};
   return Object.assign({}, ...Object.keys(MODS).map(k => MODS[k].list[mods[k]]));
 }
-const say = t => { S.log.push(t); if (S.log.length > 30) S.log.shift(); };
+// S.log keeps the 30 newest messages. S.said counts every message ever written, so a screen
+// can tell how many are new since a moment it remembers ("While you were away")
+const say = t => { S.log.push(t); S.said++; if (S.log.length > 30) S.log.shift(); };
 const point = (by, k) => { S.score[by] += CONFIG.points[k]; };
 const tip = (n, txt) => { if (S.tip < n) { S.tip = n; say(txt); } };
 const clue = (by, txt) => S.clues.push({by, txt, d:day()});
@@ -148,13 +151,13 @@ export function geometry(){ // tables worked out from the map
     .map(c => { const p = pos(c); return [steady(p[0] * ax + p[1] * az), c.id]; })
     .sort((a, b) => b[0] - a[0] || a[1] - b[1])[0][1]);
 }
-const newShip = (by, i) => ({id:S.ships.length, by, name:by ? CREW[by].name + ' ' + (i + 1) : SHIPS[i], st:'dock', pos:DOCK[by], route:[], leg:0, dur:1, ask:null, fuel:0, data:0, target:null, home:false, ok:{}, ready:0, mods:{tank:0, engine:0, hull:0, bay:0}, own:{}, paint:0});
+const newShip = (by, i) => ({id:S.ships.length, by, name:by ? CREW[by].name + ' ' + (i + 1) : SHIPS[i], st:'dock', pos:DOCK[by], route:[], leg:0, dur:1, ask:null, wrecks:[], fuel:0, data:0, target:null, home:false, ok:{}, ready:0, mods:{tank:0, engine:0, hull:0, bay:0}, own:{}, paint:0});
 
 // ONLINE: the seed and the tasks are given from outside. Nothing is read from this browser.
 // speed, begun, sel, reveal and fresh are gone from S: they belong to one player's screen.
 export function newGame({seed, tasks = TASKS0}){
   S = {rng:seed | 0, tick:0, t:0, over:null, energy:CONFIG.startEnergy, ore:CONFIG.startOre, data:0, hull:CONFIG.hull, score:[0, 0, 0], noise:0, raid:null, raids:0,
-    cells:[], ships:[], comets:[], nextComet:CONFIG.comet.first, probes:[], rack:CONFIG.rack, reload:0, tech:{}, clues:[], log:[], ver:0, wsum:1, goal:null, prog:{}, tip:0, boom:0, paid:0, boost:false, boosted:false,
+    cells:[], ships:[], comets:[], nextComet:CONFIG.comet.first, probes:[], rack:CONFIG.rack, reload:0, tech:{}, clues:[], log:[], ver:0, wsum:1, goal:null, prog:{}, tip:0, boom:0, paid:0, boost:false, boosted:false, said:0,
     todo:tasks.map(txt => ({txt, done:false})),
     mates:[1, 2].map(i => ({i, next:2 + i * 4, done:0, taskAt:[], bear:0, due:null}))};
   for (let n = 2; n <= CONFIG.radius; n++) { // rings, 2 sides out of 6 per commander
@@ -349,15 +352,14 @@ function depart(s){ // before each hex: an unexpected danger? the ship stops and
       const w = path(s.pos, s.home ? DOCK[s.by] : s.target, s.by, true);
       if (w && w.length + (s.home ? 0 : dist(S.cells[s.target], S.cells[DOCK[s.by]])) <= s.fuel) s.route = w;
       s.ok[s.route[0]] = 1;
-    } else s.ask = {type:'danger', cell:n.id};
+    } else s.ask = {type:'danger', cell:n.id, at:S.t}; // ONLINE: at = when it asked, so every device times out together
   }
   if (s.by || s.ask) return;
   const x = meets(n.id, s.leg + s.dur, s.leg + 2 * s.dur);
-  if (x && !s.ok['c' + x.k.id + '_' + n.id]) s.ask = {type:'comet', cell:n.id, comet:x.k.id, clear:x.clear};
+  if (x && !s.ok['c' + x.k.id + '_' + n.id]) s.ask = {type:'comet', cell:n.id, comet:x.k.id, clear:x.clear, at:S.t};
 }
 export function options(s){ // the possible answers to a ship's question
   if (!s.ask) return [];
-  if (s.ask.type === 'wreck') return [['ore', 'Take the metal, +30 ore'], ['log', 'Read the flight log, rule out a ring']];
   const n = S.cells[s.ask.cell], sp = spec(s), ice = s.ask.type === 'comet', tm = {at:S.t, h:sp.hours}, o = [];
   const late = ice ? Math.max(0.5, s.ask.clear - S.t - sp.hours) : 0;
   if (ice && !meets(s.pos, S.t, S.t + late)) o.push(['wait', `Wait ${Math.ceil(late)} h for it to pass`]);
@@ -376,6 +378,13 @@ export function answer(s, k){
   if (k === 'wait') s.leg = Math.max(S.t, a.clear - tm.h + 0.01);
   if (k === 'around') s.route = path(s.pos, s.home ? DOCK[0] : s.target, 0, true, tm);
   if (k === 'home') { s.home = true; s.route = homeWay(s.pos, 0, s.fuel, tm); }
+  depart(s);
+  return true;
+}
+// ONLINE: a wreck no longer stops the ship. Its choice stays open until the ship docks or crashes
+export function salvage(s, cell, k){
+  if (S.over || s.st !== 'out' || !s.wrecks.includes(cell) || (k !== 'ore' && k !== 'log')) return false;
+  s.wrecks = s.wrecks.filter(id => id !== cell);
   if (k === 'ore') { S.ore += 30; say(`${s.name} loaded 30 ore from the wreck.`); }
   if (k === 'log') {
     const life = S.cells.find(c => c.kind === 'life'), rings = [...new Set(S.cells.filter(c => c.w > 0 && c.ring !== life.ring).map(c => c.ring))];
@@ -386,11 +395,33 @@ export function answer(s, k){
       clue(0, t); say(t);
     } else say('The flight log had nothing new.');
   }
-  depart(s);
   return true;
 }
+// The shortest way home with no known danger on it, if it fits the fuel. Otherwise null.
+// Comets are switched off: if they come back, this must also avoid them.
+export function safeHome(s){
+  const to = DOCK[s.by], from = new Int32Array(S.cells.length).fill(-1), todo = [s.pos];
+  from[s.pos] = s.pos;
+  for (let k = 0; k < todo.length && from[to] < 0; k++) for (const v of NEAR[todo[k]]) { // breadth first: fewest hexes
+    if (from[v] < 0 && S.cells[v].by === s.by && !danger(S.cells[v])) { from[v] = todo[k]; todo.push(v); }
+  }
+  if (from[to] < 0) return null;
+  const r = [];
+  for (let i = to; i !== s.pos; i = from[i]) r.unshift(i);
+  return r.length <= s.fuel ? r : null;
+}
+// ONLINE: nobody answered for askWait hours. The ship never takes a risk on its own:
+// it comes home on a safe way, or keeps waiting if there is none
+function giveUp(s){
+  if (!s.ask || S.t < s.ask.at + CONFIG.askWait) return;
+  const way = safeHome(s);
+  if (!way) return;
+  s.ask = null; s.home = true; s.route = way; s.leg = S.t;
+  say(`${s.name} waited ${CONFIG.askWait} h for orders and is coming home with ${s.data} data.`);
+  depart(s);
+}
 function lose(s, how, kept){ // the ship is destroyed, the vault may save its data
-  s.st = 'lost'; s.route = []; s.ask = null;
+  s.st = 'lost'; s.route = []; s.ask = null; s.wrecks = []; // its open wrecks are lost too
   if (s.by) { s.ready = S.t + 30; return; }
   S.data += kept; if (kept) pour();
   say(`${s.name} ${how}. ${kept ? 'The vault saved ' + kept + ' data.' : s.data ? s.data + ' data lost with it.' : 'You can rebuild it with ore.'}`);
@@ -422,14 +453,14 @@ function enter(s, c){ // the ship arrives in a hex
       const t = `The living planet is ${close ? 'within' : 'more than'} ${CONFIG.echoRange} hexes ${close ? 'of' : 'from'} ${c.name}.`;
       clue(0, t); say(`${s.name} surveyed ${c.name}, +${gain} data. ${t}`);
     }
-    if (c.kind === 'wreck' && !s.by) s.ask = {type:'wreck', cell:c.id};
+    if (c.kind === 'wreck' && !s.by) s.wrecks.push(c.id); // ONLINE: no stop, the choice waits
   }
   const p = s.by ? null : sp.scan ? CONFIG.probe[2] : probeSpec();
   (sp.scan ? S.cells.filter(x => x.by === c.by && x !== c && dist(x, c) <= 2) : NEAR[c.id].map(i => S.cells[i])).forEach(x => sense(x, p));
   weigh();
 }
 function arriveHome(s){
-  s.st = 'dock'; s.pos = DOCK[s.by]; s.route = []; s.ready = S.t + CONFIG.refit;
+  s.st = 'dock'; s.pos = DOCK[s.by]; s.route = []; s.ready = S.t + CONFIG.refit; s.wrecks = []; // a wreck nobody chose is lost
   if (!s.by) {
     s.data = Math.round(s.data * (1 + (spec(s).vault || 0))); S.data += s.data;
     say(s.data ? `${s.name} is home with ${s.data} data.` : `${s.name} is home, with nothing new.`);
@@ -594,6 +625,7 @@ export function step(){ // ONLINE: no parameter any more. Every device takes the
   S.energy += r.energy * STEP / 24; S.ore += r.ore * STEP / 24; addNoise(r.noise * STEP / 24);
   flyComets(); flyProbes(); flyShips();
   if (S.over) return;
+  S.ships.forEach(giveUp);
   S.mates.forEach(mateTurn);
   if (S.raid && S.t >= S.raid.at) hit();
   if (day() !== d0) { S.todo.forEach(t => t.done = false); S.paid = 0; S.boost = S.boosted = false; S.mates.forEach(planMate); }

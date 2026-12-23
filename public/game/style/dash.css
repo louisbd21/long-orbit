@@ -43,6 +43,13 @@
   font-weight: 600;
   display: block;
 }
+/* The line under the dial: "−24 per game day" may take two lines */
+.g span {
+  display: block;
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.15;
+}
 .g em {
   display: none;
   font-style: normal;
