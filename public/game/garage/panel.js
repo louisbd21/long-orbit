@@ -80,7 +80,10 @@ export function drawGarage() {
   const rebuild = s.st === 'lost' ? `<button data-g="rebuild" ${S.ore < R.CONFIG.rebuild ? 'disabled' : ''}>Rebuild for ${R.CONFIG.rebuild} ore</button>` : '';
   const bars = QUALITIES.map(q => qualityBar(q, now, next)).join('');
   const bay = `<div class="sb"><span>Bay</span><em class="${mods.bay !== s.mods.bay ? 'up' : ''}">${bayText(next)}</em></div>`;
-  put($('gStats'), `<h2>${esc(s.name)}</h2><p class="${s.st === 'lost' ? 'hot' : ''}">${statusLine(s)}</p>${rebuild}${loadBar(R.load(s.mods), R.load(mods), R.maxLoad())}${bars}${bay}`);
+  // On a short screen (under 700 px high) the stats fold into this one line. Hidden on the others (garage.css)
+  const fold = `<button class="fold" data-fold aria-expanded="${garage.unfold}">Load ${R.load(mods)} of ${R.maxLoad()}<span aria-hidden="true">${garage.unfold ? '▴' : '▾'}</span></button>`;
+  $('gStats').classList.toggle('open', garage.unfold);
+  put($('gStats'), `${fold}<h2>${esc(s.name)}</h2><p class="${s.st === 'lost' ? 'hot' : ''}">${statusLine(s)}</p>${rebuild}${loadBar(R.load(s.mods), R.load(mods), R.maxLoad())}${bars}${bay}`);
   const cats = Object.entries({...R.MODS, paint: {name: 'Paint'}}).map(([k, m]) => {
     const current = k === 'paint' ? R.PAINT[s.paint][0] : m.list[s.mods[k]].name;
     return `<button data-cat="${k}" aria-pressed="${garage.cat === k}">${ICONS[k]}<span><b>${m.name}</b><small>${current}</small></span></button>`;
@@ -122,6 +125,10 @@ export function bindGarage() {
   // ONLINE: the solo page wrote the paint straight into S. Now it is an order
   on('[data-paint]', b => {
     give('paint', {ship: garage.ship, color: +b.dataset.paint});
+    drawGarage();
+  });
+  on('[data-fold]', () => {
+    garage.unfold = !garage.unfold;
     drawGarage();
   });
   on('[data-g]', () => {

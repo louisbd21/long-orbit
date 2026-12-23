@@ -20,17 +20,28 @@
 #gStage:active {
   cursor: grabbing;
 }
-#gTop {
+/* The top: row 1 (name, ship tabs, ore, back), the part buttons, then the stats.
+   Gaps let the finger reach the 3D hangar behind */
+#gHead {
   position: absolute;
   left: 24px;
   right: 24px;
   top: 18px;
   display: flex;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
   pointer-events: none;
 }
-#gTop>* {
+#gTop {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#gTop>*,
+#gCats,
+#gStats {
   pointer-events: auto;
 }
 #gTop h2 {
@@ -65,9 +76,6 @@
   border-radius: 10px;
 }
 #gStats {
-  position: absolute;
-  left: 24px;
-  top: 84px;
   width: 290px;
   background: #06242aeb;
   color: var(--holo);
@@ -88,6 +96,17 @@
 #gStats>button {
   margin-bottom: 12px;
   width: 100%;
+}
+/* The folded line, only on short screens */
+#gStats>.fold {
+  display: none;
+  justify-content: space-between;
+  margin: 0;
+  min-height: 40px;
+  padding: 6px 4px;
+  background: transparent;
+  color: var(--holo);
+  font-size: 16px;
 }
 .load {
   display: grid;
@@ -175,6 +194,7 @@
   pointer-events: auto;
 }
 #gCats {
+  align-self: stretch;
   display: grid;
   grid-template-columns: repeat(5,minmax(0,1fr));
   gap: 8px;
@@ -317,10 +337,13 @@
   }
 }
 @media (max-width:759px) {
-  #gTop {
+  #gHead {
     left: 12px;
     right: 12px;
     top: 10px;
+    gap: 6px;
+  }
+  #gTop {
     gap: 6px;
     flex-wrap: wrap;
   }
@@ -338,10 +361,8 @@
     padding: 8px;
   }
   #gStats {
-    left: 12px;
-    right: 12px;
+    align-self: stretch;
     width: auto;
-    top: 112px;
     padding: 10px 14px;
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -356,7 +377,8 @@
     grid-column: 1/-1;
     margin: 0;
   }
-  #gStats>button {
+  #gStats>button,
+  #gStats>.fold {
     grid-column: 1/-1;
     margin: 0;
   }
@@ -395,12 +417,62 @@
     padding: 8px 12px;
   }
 }
-@media (max-height:660px) and (min-width:760px) {
+/* Short screens: the stats fold into one line, a tap unfolds them.
+   A lost ship keeps its status and its Rebuild button */
+@media (max-height:699px) {
   #gStats {
-    top: 70px;
-    padding: 12px 18px;
+    padding: 4px 14px;
   }
-  #gStats>p:not(.hot) {
+  #gStats>.fold {
+    display: flex;
+  }
+  #gStats.open {
+    padding-bottom: 10px;
+  }
+  #gStats:not(.open)>:not(.fold):not(.hot):not([data-g]) {
     display: none;
   }
 }
+/* Wide but short (a phone on its side): smaller rows at the top, and lower cards
+   ("Range 8" and "Load 1" on one line), so the 3D ship stays visible between them */
+@media (max-height:699px) and (min-width:760px) {
+  #gHead {
+    top: 10px;
+    gap: 6px;
+  }
+  #gTop h2 {
+    font-size: 24px;
+  }
+  #gTop button,
+  #gOre {
+    min-height: 40px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  #gCats button {
+    flex-direction: row;
+    min-height: 44px;
+    padding: 4px 10px;
+    gap: 8px;
+  }
+  #gCats svg {
+    width: 24px;
+    height: 24px;
+  }
+  .mod {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto auto;
+    padding: 8px 12px;
+    gap: 2px 8px;
+  }
+  .mod b,
+  .mod button {
+    grid-column: 1/-1;
+  }
+  .mod button {
+    min-height: 36px;
+    padding: 4px 6px;
+    font-size: 14px;
+  }
+}
+

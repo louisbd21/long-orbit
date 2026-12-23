@@ -30,7 +30,8 @@ export const local = {
 };
 
 // The garage: which ship, which part, which module is being previewed
-export const garage = {on: false, ship: 0, cat: 'tank', pre: null};
+// unfold: on a short screen, the stats are unfolded
+export const garage = {on: false, ship: 0, cat: 'tank', pre: null, unfold: false};
 
 // Time used ONLY for drawing, between this step and the next one.
 // S moves by whole steps of 0.5 h, so ships drawn at S.t would jump.
