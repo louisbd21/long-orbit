@@ -7,6 +7,7 @@
    ================================================================== */
 import * as R from '../rules.js';
 import { $, esc, put } from './dom.js';
+import { captainCard, justTaken } from './ui/captain-card.js';
 import { testing, linkCode, createGame, findGame, savedSeat, link, openGame, takeSeat, join, catchUp } from './session.js';
 
 const show = html => {
@@ -60,9 +61,8 @@ const WHY = {
 // (ready false), the starting names and "Loading…"
 function cards(row, ready, picked) {
   return row.seats.map(i => {
-    const name = ready ? R.S.names[i] : R.CREW[i].name, named = ready && R.S.named[i];
-    const note = !ready ? 'Loading…' : R.S.over ? 'Look' : named ? 'Tap to play' : 'Tap to name';
-    return `<button data-seat="${i}" class="card${i === picked ? ' picked' : ''}" style="--c:${R.CREW[i].color}">
+    const {name, look, note} = captainCard(i, ready); // a taken captain is greyed
+    return `<button data-seat="${i}" class="card ${look}${i === picked ? ' picked' : ''}" style="--c:${R.CREW[i].color}">
       <span class="face"><i>${esc(name[0])}</i><img src="game/art/captain-${i + 1}.png" alt="${esc(name)}"></span>
       <b>${esc(name)}</b><small>${note}</small></button>`;
   }).join('');
@@ -73,9 +73,18 @@ function cards(row, ready, picked) {
 function seatPage(row, opening, saved) {
   return new Promise(done => {
     let ready = false, picked = saved, sending = false;
+    let asking = null, back = null; // the taken captain of "Are you Zed?", and where the focus was before it
+    let before = null; // the focus just before a tap: a click moves it onto the card first
+    let lostLine = ''; // "Ivy was just taken. Pick another captain.": stays until the next tap on a card
     show(`<h2>Who are you?</h2>
-      <p class="soft">Tap your captain. This phone will remember it for this game.</p>
-      <div class="seats" id="lCards"></div>
+      <p class="soft">Tap your captain. This phone will remember it for this game. <i>Taken</i> means a friend already plays it.</p>
+      <div class="pick">
+        <div class="seats" id="lCards"></div>
+        <div class="ask" id="lAsk" role="dialog" aria-labelledby="lAskQ" hidden>
+          <p id="lAskQ"></p>
+          <p class="two"><button id="bMe">It’s me</button><button id="bBack" class="line">Back</button></p>
+        </div>
+      </div>
       <p class="soft" id="lNote"></p>
       <form id="lName" hidden>
         <label for="lText">Your captain’s name</label>
@@ -95,19 +104,49 @@ function seatPage(row, opening, saved) {
       $('lWhy').innerHTML = problem ? WHY[problem](text(), picked) : '';
     }
     function draw() {
-      put($('lCards'), cards(row, ready, picked));
+      // A friend named this captain first: it is not ours, this phone has no captain picked any more.
       // While sending, the name may already be ours: the box and its "Sending…" stay until join() answers
-      $('lName').hidden = !ready || picked === null || (!sending && R.S.named[picked]) || !!R.S.over;
-      // A friend named this captain first (or another phone took it): say so, the card now goes in
-      const lost = ready && !sending && picked !== null && R.S.named[picked] && !R.S.over;
-      put($('lNote'), lost ? `This captain already has a name: ${esc(R.S.names[picked])}. Tap it to play.` : '');
+      const lost = ready && !sending && justTaken(picked);
+      if (lost) { lostLine = lost; picked = null; $('lText').value = ''; } // the typed name was for that captain: not for the next one
+      if (R.S.over) lostLine = ''; // every card says "Look": there is nothing to pick any more
+      put($('lCards'), cards(row, ready, picked));
+      $('lName').hidden = !ready || picked === null || !!R.S.over;
+      put($('lNote'), esc(lostLine));
+      // "Are you Zed?": drawn outside the cards, so their redraw keeps it. A game that ends closes it
+      if (asking !== null && R.S.over) asking = null;
+      $('lAsk').hidden = asking === null;
+      $('lCards').inert = $('lName').inert = asking !== null; // nothing behind it can be tapped, focused or sent
+      if (asking !== null) {
+        $('lAsk').style.setProperty('--c', R.CREW[asking].color);
+        put($('lAskQ'), `Are you ${esc(R.S.names[asking])}?`);
+      }
       check();
     }
+    // A taken captain: ask first, so a wrong tap cannot play a friend's captain
+    function ask(i, focus) {
+      back = focus;
+      document.activeElement?.blur(); // the phone keyboard closes, it never covers the question
+      asking = i;
+      draw();
+      $('bBack').focus(); // a keyboard lands in the box. On Back, not It's me: a stray Enter changes nothing
+    }
+    $('bMe').onclick = () => go(asking); // nothing is sent: this phone only remembers the seat
+    $('bBack').onclick = () => {
+      asking = null;
+      draw();
+      // The focus goes back where it was. A card may have been redrawn meanwhile: the same captain's new card
+      const card = back?.dataset?.seat && $('lCards').querySelector(`[data-seat="${back.dataset.seat}"]`);
+      (back?.isConnected ? back : card)?.focus();
+    };
+    $('lCards').onpointerdown = () => before = document.activeElement;
     $('lCards').onclick = e => {
+      const focus = e.detail ? before : document.activeElement; // detail 0: a keyboard Enter, with no pointerdown
       const b = e.target.closest('[data-seat]');
-      if (!b || !ready || sending) return; // while loading, only a phone that remembers its seat goes in
+      if (!b || !ready || sending || asking !== null) return; // while loading, only a phone that remembers its seat goes in
       const i = +b.dataset.seat;
-      if (R.S.named[i] || R.S.over) return go(i); // a name already, or a finished game to look at
+      lostLine = '';
+      if (R.S.over) return go(i); // a finished game: anyone can look
+      if (R.S.named[i]) return ask(i, focus);
       picked = i;
       $('lSaid').textContent = '';
       draw();
@@ -116,7 +155,7 @@ function seatPage(row, opening, saved) {
     $('lText').oninput = () => { $('lSaid').textContent = ''; check(); }; // the last answer stays until the next key
     $('lName').onsubmit = async e => { // Join, or Enter on the phone keyboard
       e.preventDefault();
-      if (sending || picked === null || R.nameProblem(picked, text())) return;
+      if (sending || asking !== null || picked === null || R.nameProblem(picked, text())) return;
       sending = true;
       $('bJoin').disabled = $('lText').disabled = true;
       $('bJoin').textContent = 'Sending…';

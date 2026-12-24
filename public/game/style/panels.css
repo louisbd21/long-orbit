@@ -761,6 +761,47 @@ summary {
   color: var(--soft);
   font-size: 13px;
 }
+/* A friend already plays this captain: portrait and name greyed. Still a button: a tap asks "Are you Zed?" */
+#lobbyBox .card.taken .face,
+#lobbyBox .card.taken b {
+  filter: grayscale(1);
+  opacity: .45;
+}
+/* "Are you Zed?": over the cards, inside the lobby box. Two buttons side by side, wide enough at 360 px */
+#lobbyBox .pick {
+  position: relative;
+}
+#lobbyBox .ask {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 2px solid var(--c);
+  background: #04191ff2;
+  text-align: center;
+}
+#lobbyBox .ask[hidden] {
+  display: none;
+}
+#lobbyBox .ask p:first-child {
+  font-size: 22px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#lobbyBox .ask .two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+#lobbyBox .ask button {
+  min-height: 48px;
+}
 #lobbyBox form {
   display: grid;
   gap: 8px;
