@@ -1,5 +1,5 @@
 # Taken captains: a named captain cannot be picked by mistake
-Status: spec approved
+Status: plan approved
 
 ## Question this feature answers
 Can three friends join without one landing on another's captain, while each can still get back to their own?
@@ -110,3 +110,20 @@ Questions to ask after the first game (the spec's three, reworded):
 3. "Did anyone tap a free captain by mistake and name it? Did you know the name could not be changed?" This is the half the lock does not cover.
 
 ## Coding plan
+Approved by Louis on 24 Dec 2026. Branch `feature/captain-lock`.
+
+**Slices**
+1. **Taken cards greyed "Taken"** (examples 1, 2, 7, 8). Test: "a captain with a name is taken, the others stay free", through `replay()`. Files: new `public/game/ui/captain-card.js`, `lobby.js` (`cards()` uses it, new line under "Who are you?"), `style/panels.css` (`.card.taken`), new `tests/captain-lock.test.mjs`. Try: name a captain, open the link in a private window: greyed "Taken" (a tap still goes in until slice 2).
+2. **The "Are you Zed?" box** (examples 3, 4). Checked by eye (focus, keyboard, storage). Files: `lobby.js`, `panels.css`. Try: Back changes nothing; It's me opens the game; reload goes straight in; typing a name then tapping Zed closes the keyboard and Enter does nothing.
+3. **"Ivy was just taken. Pick another captain."** (examples 5, 6). Test: a friend names the captain you were naming, and two `name` orders in the same step. Files: `captain-card.js`, `lobby.js` (replaces today's `#lNote` text; `#lNote` is used nowhere else). Offered to Louis to write.
+4. **Finish**: fresh-agent diff review, game-manager build review, docs, play test.
+
+**The new function**: `captainCard(seat, ready)` → `{name, look, note}`, look `'wait' | 'free' | 'taken' | 'look'`; `justTaken(picked)` → the race line or null. Reads `R.S` after `replay()`, like `tech-card.js`. Example 7 reaches `S.over` through `replay()`: a game with no orders runs out of energy and ends.
+
+**Orders**: none new in `ACTIONS`. It's me sends nothing, it calls today's `go(i)`.
+
+**Replay**: `EXPECTED` unchanged: `rules.js`, `replay.js`, `clock.js` untouched. A change would be a bug.
+
+**The choice that matters most**: the "taken or free" decision lives in its own file `game/ui/captain-card.js`, because `lobby.js` imports `session.js` (Supabase) and cannot be loaded in Node. Not taken: keep it in `lobby.js` `cards()` (no machine test). Smaller choice: the box makes the cards and the name box `inert` while open (no tap, no focus, no Enter), plus one guard in `onsubmit`. Not taken: a check in every handler.
+
+**Risks**: `inert` needs iOS 15.5+ (older phones: the `onsubmit` guard still blocks a name). The race line must outlive `picked`: `lobby.js` keeps the lost seat in its own variable (tested). The box at 360 px: by eye. Left out: any database check, a message to all, "You cannot change it afterwards", renaming.

@@ -7,6 +7,7 @@
    ================================================================== */
 import * as R from '../rules.js';
 import { $, esc, put } from './dom.js';
+import { captainCard } from './ui/captain-card.js';
 import { testing, linkCode, createGame, findGame, savedSeat, link, openGame, takeSeat, join, catchUp } from './session.js';
 
 const show = html => {
@@ -60,9 +61,8 @@ const WHY = {
 // (ready false), the starting names and "Loading…"
 function cards(row, ready, picked) {
   return row.seats.map(i => {
-    const name = ready ? R.S.names[i] : R.CREW[i].name, named = ready && R.S.named[i];
-    const note = !ready ? 'Loading…' : R.S.over ? 'Look' : named ? 'Tap to play' : 'Tap to name';
-    return `<button data-seat="${i}" class="card${i === picked ? ' picked' : ''}" style="--c:${R.CREW[i].color}">
+    const {name, look, note} = captainCard(i, ready); // a taken captain is greyed
+    return `<button data-seat="${i}" class="card ${look}${i === picked ? ' picked' : ''}" style="--c:${R.CREW[i].color}">
       <span class="face"><i>${esc(name[0])}</i><img src="game/art/captain-${i + 1}.png" alt="${esc(name)}"></span>
       <b>${esc(name)}</b><small>${note}</small></button>`;
   }).join('');
@@ -74,7 +74,7 @@ function seatPage(row, opening, saved) {
   return new Promise(done => {
     let ready = false, picked = saved, sending = false;
     show(`<h2>Who are you?</h2>
-      <p class="soft">Tap your captain. This phone will remember it for this game.</p>
+      <p class="soft">Tap your captain. This phone will remember it for this game. <i>Taken</i> means a friend already plays it.</p>
       <div class="seats" id="lCards"></div>
       <p class="soft" id="lNote"></p>
       <form id="lName" hidden>
