@@ -6,11 +6,11 @@
    There is no speed any more: the game follows the real clock (clock.js).
    ================================================================== */
 import * as R from '../rules.js';
+import { researched, found, prune } from './news.js';
 
 export const local = {
   sel: null,     // id of the hex whose order card is open
   reveal: false, // test tool: draw the whole map without fog
-  fresh: false,  // a new garage part is waiting to be fitted
   acc: 0,        // game hours gathered since the last step, from 0 to STEP
   armed: null,   // 'probe' or a ship id, waiting for a direction or a hex
   sheet: null,   // id of the open sheet, or null
@@ -30,7 +30,8 @@ export const local = {
 };
 
 // The garage: which ship, which part, which module is being previewed
-export const garage = {on: false, ship: 0, cat: 'tank', pre: null};
+// unfold: on a short screen, the stats are unfolded
+export const garage = {on: false, ship: 0, cat: 'tank', pre: null, unfold: false};
 
 // Time used ONLY for drawing, between this step and the next one.
 // S moves by whole steps of 0.5 h, so ships drawn at S.t would jump.
@@ -56,13 +57,13 @@ export function tip(text) {
   say(text);
 }
 
-// The rules no longer tell the screen to show "New part".
-// So we look before a change, and react to what is new after it.
+// The rules do not tell the screen what is new.
+// So we look before a change, and react to what is new after it: the "New" tags (news.js)
 export function look() {
-  return {parts: Object.keys(R.S.tech).filter(k => R.TECH[k].part).length};
+  return {techs: researched()};
 }
 
 export function react(before) {
-  const now = look();
-  if (now.parts > before.parts) local.fresh = true;
+  found(before.techs);
+  prune(); // a rebuilt past may have lost a tech
 }

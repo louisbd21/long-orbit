@@ -11,6 +11,7 @@ import { beam, drawPlan } from '../world/sync.js';
 import { hexes, energyAfter } from './text.js';
 import { openSheet, openGarage, closeGarage, section } from './sections.js';
 import { drawPanels } from './panels.js';
+import { leaveCat } from '../garage/panel.js';
 
 // Get a ship or the probe ready: the next tap on the map chooses where it goes
 export function arm(k) {
@@ -199,6 +200,7 @@ function bindBays() {
     if (!b || R.S.over) return;
     if (garage.on) {
       if (b.dataset.bay !== 'probe') {
+        if (+b.dataset.bay !== garage.ship) leaveCat(); // another ship: the tags on screen were seen
         garage.ship = +b.dataset.bay;
         garage.pre = null;
         drawPanels();

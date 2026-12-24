@@ -9,6 +9,7 @@ import { W } from '../world/kit.js';
 import { V, seatBack } from '../world/camera.js';
 import { hours, signed, myShips, shipState, salvageButtons } from './text.js';
 import { openSheet, closeGarage, section, newSystem } from './sections.js';
+import { waiting } from '../news.js';
 
 export function drawTime() {
   const S = R.S;
@@ -56,11 +57,12 @@ export function drawNav() {
   const all = Object.keys(R.TECH).every(R.has);
   document.querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-current', b.dataset.sec === at ? 'page' : 'false'));
   put($('nMap'), fleet.some(s => s.ask) ? 'Orders<em> needed</em>' : `${out}<em> ${out === 1 ? 'ship' : 'ships'}</em> out`);
-  put($('nGar'), local.fresh ? 'New part' : `${docked}/${fleet.length}<em> docked</em>`);
+  const fresh = waiting().length > 0; // a new part card waits in the garage
+  put($('nGar'), fresh ? 'New part' : `${docked}/${fleet.length}<em> docked</em>`);
   put($('nTech'), k ? `${Math.floor((S.prog[k] || 0) / R.TECH[k].cost * 100)}%<em> of ${R.TECH[k].name}</em>` : all ? 'All done' : `${S.data} data`);
   const tipped = S.tip > 1 || local.tipped;
   $('kTech').classList.toggle('ping', !S.goal && !all && tipped && S.data > 0 && at !== 'tech');
-  $('kFleet').classList.toggle('ping', local.fresh);
+  $('kFleet').classList.toggle('ping', fresh);
 }
 
 export function drawKeys() {

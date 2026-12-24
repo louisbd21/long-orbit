@@ -1,6 +1,6 @@
 /* The garage panels: ship tabs, qualities, part categories, modules and paint. */
 import * as R from '../../rules.js';
-import { $, put, esc } from '../dom.js';
+import { $, put, esc, tagsInView } from '../dom.js';
 import { garage } from '../local.js';
 import { give } from '../session.js';
 import { ICONS, shipColour } from '../icons.js';
@@ -9,6 +9,7 @@ import { drawNav } from '../ui/console.js';
 import { drawTech } from '../ui/tech.js';
 import { openSheet, closeGarage } from '../ui/sections.js';
 import { previewMods, aimHangar, popPart } from './hangar.js';
+import { isNew, seen } from '../news.js';
 
 // The qualities shown as bars: name, value, best value, text
 const QUALITIES = [
@@ -63,7 +64,8 @@ function bayText(spec) {
 function moduleCard(s, x, i) {
   const state = R.fitState(s, garage.cat, i);
   const [text, ok] = FIT_BUTTON[state](x, s, i);
-  return `<div class="mod ${state}${garage.pre === i ? ' sel' : ''}" data-i="${i}"><b>${x.name}</b><p>${x.t}</p><span class="w">${x.w ? 'Load ' + x.w : 'No load'}</span><button data-fit="${i}" class="${ok === 2 ? 'line' : ''}" ${ok ? '' : 'disabled'}>${text}</button></div>`;
+  const tag = isNew('part', x.tech) ? '<em class="newtag">New</em>' : '';
+  return `<div class="mod ${state}${garage.pre === i ? ' sel' : ''}" data-i="${i}"><b>${x.name}${tag}</b><p>${x.t}</p><span class="w">${x.w ? 'Load ' + x.w : 'No load'}</span><button data-fit="${i}" class="${ok === 2 ? 'line' : ''}" ${ok ? '' : 'disabled'}>${text}</button></div>`;
 }
 
 export function drawGarage() {
@@ -78,7 +80,10 @@ export function drawGarage() {
   const rebuild = s.st === 'lost' ? `<button data-g="rebuild" ${S.ore < R.CONFIG.rebuild ? 'disabled' : ''}>Rebuild for ${R.CONFIG.rebuild} ore</button>` : '';
   const bars = QUALITIES.map(q => qualityBar(q, now, next)).join('');
   const bay = `<div class="sb"><span>Bay</span><em class="${mods.bay !== s.mods.bay ? 'up' : ''}">${bayText(next)}</em></div>`;
-  put($('gStats'), `<h2>${esc(s.name)}</h2><p class="${s.st === 'lost' ? 'hot' : ''}">${statusLine(s)}</p>${rebuild}${loadBar(R.load(s.mods), R.load(mods), R.maxLoad())}${bars}${bay}`);
+  // On a short screen (under 700 px high) the stats fold into this one line. Hidden on the others (garage.css)
+  const fold = `<button class="fold" data-fold aria-expanded="${garage.unfold}">Load ${R.load(mods)} of ${R.maxLoad()}<span aria-hidden="true">${garage.unfold ? '▴' : '▾'}</span></button>`;
+  $('gStats').classList.toggle('open', garage.unfold);
+  put($('gStats'), `${fold}<h2>${esc(s.name)}</h2><p class="${s.st === 'lost' ? 'hot' : ''}">${statusLine(s)}</p>${rebuild}${loadBar(R.load(s.mods), R.load(mods), R.maxLoad())}${bars}${bay}`);
   const cats = Object.entries({...R.MODS, paint: {name: 'Paint'}}).map(([k, m]) => {
     const current = k === 'paint' ? R.PAINT[s.paint][0] : m.list[s.mods[k]].name;
     return `<button data-cat="${k}" aria-pressed="${garage.cat === k}">${ICONS[k]}<span><b>${m.name}</b><small>${current}</small></span></button>`;
@@ -91,17 +96,26 @@ export function drawGarage() {
   }
 }
 
+// The player leaves the open category (another category, another ship, or the map): the tags on screen
+// were seen. Call it before the garage redraws or hides
+export function leaveCat() {
+  if (garage.cat === 'paint') return;
+  seen('part', tagsInView($('gMods')).map(t => R.MODS[garage.cat].list[+t.closest('[data-i]').dataset.i].tech));
+}
+
 export function bindGarage() {
   const on = (selector, action) => $('garage').addEventListener('click', e => {
     const b = e.target.closest(selector);
     if (b && !b.disabled) action(b, e);
   });
   on('[data-ship]', b => {
+    if (+b.dataset.ship !== garage.ship) leaveCat();
     garage.ship = +b.dataset.ship;
     garage.pre = null;
     drawGarage();
   });
   on('[data-cat]', b => {
+    if (b.dataset.cat !== garage.cat) leaveCat();
     garage.cat = b.dataset.cat;
     garage.pre = null;
     aimHangar(garage.cat);
@@ -111,6 +125,10 @@ export function bindGarage() {
   // ONLINE: the solo page wrote the paint straight into S. Now it is an order
   on('[data-paint]', b => {
     give('paint', {ship: garage.ship, color: +b.dataset.paint});
+    drawGarage();
+  });
+  on('[data-fold]', () => {
+    garage.unfold = !garage.unfold;
     drawGarage();
   });
   on('[data-g]', () => {

@@ -1,5 +1,5 @@
 # Tech tree and garage UX, part 1 (screen only)
-Status: spec approved (Louis, 23 Dec 2026)
+Status: built (23 Dec 2026), on `feature/tech-garage-ux`, not merged
 
 Part 1 of 3. The map with all the decisions: `docs/features/tech-garage-ux-map.md`. Part 2 (buy techs with data) and part 3 (a harvester tech) change the rules and get their own spec.
 
@@ -33,7 +33,7 @@ The goal states stay on top of these looks:
 - The tag shows on the tech card, and on the card of each garage part that needs this tech (`MODS[...].list[i].tech === id`). A tech with no part card (Strong frames, Third ship) is in the tree list only.
 - A tech card's tag goes when the player closes the Tech sheet after it was shown. A part card's tag goes when the player leaves that category (other category, other ship or leaving the garage) after it was shown. Closing the game without looking keeps the tag.
 - A tag shows only if the tech is researched now (`has(id)`): a late order that rebuilds the past can undo a tech, and then its tag is dropped.
-- The Tech button on the console does not pulse.
+- The Tech button on the console does not pulse for a new tech. Today's pulse when the lab has no goal and data waits in store stays (plan, option a).
 - The Garage button shows "New part" and pulses only when a new part card waits (a tech that unlocks a part in `MODS`). Strong frames and Third ship no longer make it pulse.
 - While a new part waits, the garage opens on that part's category (the first one in the order Tanks, Engine, Hull, Bay). Otherwise it opens on the last category used, as today.
 
@@ -45,7 +45,7 @@ Garage layout:
 ## Examples
 1. **Day 1.** Nothing researched, no goal, 0 data. The Tech sheet shows 4 white cards (Extended tanks, Deflectors, Silent drive, Sharp sensors) and 7 greyed cards with their "After" line: Long-range tanks "After Extended tanks", Strong frames "After Deflectors", Sprint drive "After Silent drive", Wide sensors "After Sharp sensors", Deep-space tanks "After Long-range tanks, Strong frames", Shield ring "After Strong frames", Third ship "After Sprint drive". No check mark, no "New" tag.
 2. **A far goal.** Day 1, Louis taps the greyed Deep-space tanks. Order `tech {tech: 'tank3'}` accepted, as today. Extended tanks turns yellow ("12 data"). Long-range tanks: greyed, dark outline, "Step 2, 26 data". Deflectors: white, dark outline, dark text "Step 3, 14 data". Strong frames: greyed, dark outline, "Step 4, 18 data". Deep-space tanks: greyed, dark outline, "Step 5, 46 data", "set by Louis".
-3. **A tech is researched while the page is open.** Goal Extended tanks, 0 of 12 data, 80 ore, last category used in the garage: Hull. Kestrel docks with 14 data. Extended tanks is researched, 2 data stay in store (top right: "2 data"). Its card: check mark, "Done", "New". Long-range tanks turns white. Deep-space tanks stays greyed, "After Long-range tanks, Strong frames". The Garage button shows "New part" and pulses, the Tech button does not pulse. Louis opens the garage: it opens on Tanks (not Hull), the Extended tank card shows "New" and "Install for 15 ore".
+3. **A tech is researched while the page is open.** Goal Extended tanks, 0 of 12 data, 80 ore, last category used in the garage: Hull. Kestrel docks with 14 data. Extended tanks is researched, 2 data stay in store (top right: "2 data"). Its card: check mark, "Done", "New". Long-range tanks turns white. Deep-space tanks stays greyed, "After Long-range tanks, Strong frames". The Garage button shows "New part" and pulses. The Tech button does not pulse for the new tech (it pulses as today because the lab has no goal and 2 data wait). Louis opens the garage: it opens on Tanks (not Hull), the Extended tank card shows "New" and "Install for 15 ore".
 4. **The tag waits until seen, then goes.** Same game. Louis closes the game without opening Tech and opens it again 20 real minutes later: "New" is still on Extended tanks and on the Extended tank part. He opens Tech, sees it, closes the sheet: reopened, the card has its check mark and no "New". In the garage he opens Tanks (the card shows "New"), then Engine, then Tanks again: no "New". He opens the garage once more: it opens on Tanks, the last category used.
 5. **Away.** Louis's phone last visited at step 40. At step 52 Mika's ship docks and finishes Deflectors (goal Deflectors). Louis opens the game at step 60. "While you were away" lists "Deflectors researched. Go to the Garage to fit it." The Deflectors card has a check mark and "New", Strong frames is white, the garage opens on Hull and the Deflector plates card shows "New". On Mika's phone, open the whole time, "New" appeared at step 52.
 6. **A tech with no part.** Strong frames is researched. "New" shows on the Strong frames card only, no part card gets the tag. The garage load bar reads "of 7". The Garage button does not show "New part" and does not pulse. The log still says "Strong frames researched. Go to the Garage to fit it." (text written by `rules.js`, fixed in part 2).
@@ -90,6 +90,7 @@ Garage layout:
   - "New part" only when a part card exists. The message from `rules.js` waits for part 2, to stay screen only (5).
   - Two more screen sizes, and the stats fold on screens under 700 px high (6, Louis: "stats can fold").
   - A test with a newcomer (7, below).
+- Coding plan: the Tech button keeps today's pulse when the lab has no goal and data waits (option a, Louis). It is about an idle lab, not about "New". Refused: Tech never pulses (b), which leaves data unused until part 2.
 - How we will know (Q9 and finding 7):
   - In a fast test game (`game.html?test=fast`), ask someone who has never played, in the first 5 minutes: "Without asking anyone: how do you get a new part for a ship?" Good answer: ships bring data, data pays for a tech, the part is fitted in the garage.
   - Ask the same question again after the first real game, and compare.
@@ -115,4 +116,56 @@ Ask players:
 2. "Tap a grey card. What did you expect to happen? Did you expect your friends' research to change?"
 3. "A tech just finished. Where do you go to find the new part, and what did you look at first?" Watch whether the player opens the right garage category.
 
+### Build review (23 Dec 2026)
+Verdict: good to go (small risks, nothing that blocks a merge). A screen-only change that keeps every spec decision, passes all its own tests, and does not touch the rules.
+
+Tests (measured): one failure in each runner, "a game with no name order replays exactly as before" and "This device gives the expected code" (expected 19e659aa, got d5e98e93). Both come from commit d519f6f (`probeHours` 0.45 → 0.225), made before this feature without rule 5. Louis must fix it before merging. Until then the tests are not truly green. `node tests/balance.mjs` moved by 3 points at most against the baseline, probably luck or the faster probes. The bots do not use the screen, so these numbers say nothing about this feature. The faster probes look plausible.
+
+1. Two new parts in two categories (reasoned): the garage opens on the first one, and the player may not guess the other. `waiting()` already keeps "New part" until each one is seen, and the next opening goes to the remaining category. Ask players before changing anything.
+2. One tag list per phone (reasoned): a commander who plays on a second device, or whose storage is cleared, sees no tags. Accepted in the spec.
+3. The Tech button's pulse (option a) can be read as "new tech" right after a tech finishes (reasoned). No fix now, ask players.
+4. Not checked: real phones, real Supabase, two phones at once. `prune()` after a late order is covered only by the unit tests.
+5. A grey card is still clickable and replaces the whole team's goal, with no confirmation. Accepted until part 2.
+
+Ask players:
+1. (Newcomer, fast test game, first 5 minutes) "Without asking anyone: how do you get a new part for a ship?" Ask it again after the first real game and compare.
+2. "A tech just finished. What did the pulsing button tell you? Where did you go, and what did you look at first?"
+3. "Tap a grey card. What did you expect to happen? Did you expect your friends' research to change?"
+
+### Diff review (23 Dec 2026), what was done with it
+- Fixed: switching ship from the console bays in the garage now clears the part tags on screen, as the ship tabs do.
+- Fixed: a tag counts as seen only if it was fully on screen when the player moved on (`tagsInView()` in `dom.js`). On a phone a part card scrolled out of sight keeps its tag. The same holds for the tech tree, which scrolls sideways on phones.
+- Fixed: the example 3 test starts from an empty list (it depended on the test order). Examples 3 and 5 also check "Long-range tanks turns white", "Deep-space tanks stays grey" and "Strong frames is white".
+- Fixed: a grey card no longer lights up on hover (spec review 1, finding 3).
+- Kept, explained: `leaveTech()`, `leaveCat()` and the comparison in `openGame` read the page or the phone's storage, so Node cannot load them. The tests call `seen()` and `found()`, which those functions call. The page side was clicked through in headless Chrome.
+- Kept, explained: "2 data stay" (ex 3) and "of 7" (ex 6) are rule numbers, not screen ones, and the rules are unchanged. The ex 3 test gets its data from to-do boosts (16) instead of a ship (14): a docking ship is hard to reach through `replay()`.
+- Kept, needed for ex 7 "nothing overlapping": the part cards 140 px from the bottom at 1120 px and wider (the console is 133 px high there, the old 128 px overlapped by 5 px); smaller top rows and cards on wide short screens (844 × 390); a lost ship keeps its status and Rebuild button when the stats are folded.
+
+### Checked in headless Chrome (scratchpad, fake database)
+- 390 × 844, 375 × 667, 844 × 390, 1280 × 800: no box overlaps another. Between the stats and the cards: 247 px, 189 px, 34 px. At 1280 the cards sit beside the stats.
+- Examples 2, 3 and 4 clicked through. "New" on Extended tanks, gone after the Tech sheet closed. After a reload the part still waits. The garage opens on Tanks, and the tag goes after Engine then Tanks. The stats fold and unfold. No JavaScript error.
+- Not checked: real phones (in headless phone sizes the 3D hangar shows grey, on `main` too), real Supabase, two phones at once.
+
 ## Coding plan
+
+Approved by Louis on 23 Dec 2026, option a for the Tech pulse. Branch `feature/tech-garage-ux`.
+
+The screen logic goes in two new files that import only `rules.js` (no page, no storage), so Node can test them after `replay()`, like `shipColour()` in `own-colour.test.mjs`. `ui/tech.js` cannot be loaded in Node: it imports `session.js`, which reads `location`.
+
+### Slices
+1. **Three looks of a tech card** (ex 1, 2). Test: day 1 with no goal shows 4 white and 7 grey cards with their "After" line; a far goal shows its steps and "set by". Files: new `public/game/ui/tech-card.js` (`techCard(id)`), `ui/tech.js`, `style/panels.css`. Try: open Tech, tap Deep-space tanks.
+2. **"New" on a tech card, page open** (ex 3, 6, tech side). Test: a tech researched while watching gets "New", which goes when the Tech sheet is closed after it was shown. Files: new `public/game/news.js` (`found`, `isNew`, `seen`, `waiting`), `local.js` (`look`/`react`), `ui/tech.js`, `ui/sections.js`. Try: finish a tech in a fast test game.
+3. **The phone remembers** (ex 4, 5). Test: a tech researched between the last visit (step 40) and now (step 60) gets "New"; a tag shows only if the tech is still researched. Files: `session.js`, the only writer of `longorbit.new.<code>`, compares the researched techs at the last visit with now in `openGame`. Try: close the tab, come back.
+4. **The new part in the garage** (ex 3, 4, 6, garage side). Test: after Deflectors the garage opens on Hull and Deflector plates is new; Strong frames gives no "New part". Files: `news.js` (`firstCat`), `garage/panel.js`, `ui/sections.js` (`openGarage`), `ui/console.js` (`local.fresh` goes). Try: finish Extended tanks, open the garage.
+5. **Garage layout** (ex 7). No unit test. Files: `game.html`, `style/garage.css`, `garage/panel.js` (folded "Load 3 of 5" line). Checked by eye at 390×844, 375×667, 844×390, 1280×800.
+
+### Orders and replay
+No new entry in `ACTIONS`, no new refusal. `rules.js`, `replay.js`, `clock.js` untouched: `EXPECTED` and the recorded old game do not change (ex 8).
+
+### The choice that matters most
+A tech that becomes researched is noticed by `look()`/`react()` in `local.js`, which already run around every step and every rebuild: page open, hidden tab back, late order all in one place. Only the page opening needs one more comparison in `openGame`, which already replays the last visit for "While you were away". Refused: computing "New" from S alone ("researched after step X"), which lost the tag on a second visit (spec review 1).
+
+### Risks and left out
+- A waiting new part wins over the category a button asks for (the order card's Garage button asks for Tanks).
+- Private window: no storage, tags last only while the page is open.
+- Left out: buying with data, the messages of `rules.js`, the harvester tech.
