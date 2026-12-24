@@ -7,7 +7,7 @@
    ================================================================== */
 import * as R from '../rules.js';
 import { $, esc, put } from './dom.js';
-import { captainCard } from './ui/captain-card.js';
+import { captainCard, justTaken } from './ui/captain-card.js';
 import { testing, linkCode, createGame, findGame, savedSeat, link, openGame, takeSeat, join, catchUp } from './session.js';
 
 const show = html => {
@@ -75,6 +75,7 @@ function seatPage(row, opening, saved) {
     let ready = false, picked = saved, sending = false;
     let asking = null, back = null; // the taken captain of "Are you Zed?", and where the focus was before it
     let before = null; // the focus just before a tap: a click moves it onto the card first
+    let lostLine = ''; // "Ivy was just taken. Pick another captain.": stays until the next tap on a card
     show(`<h2>Who are you?</h2>
       <p class="soft">Tap your captain. This phone will remember it for this game. <i>Taken</i> means a friend already plays it.</p>
       <div class="pick">
@@ -103,12 +104,13 @@ function seatPage(row, opening, saved) {
       $('lWhy').innerHTML = problem ? WHY[problem](text(), picked) : '';
     }
     function draw() {
-      put($('lCards'), cards(row, ready, picked));
+      // A friend named this captain first: it is not ours, this phone has no captain picked any more.
       // While sending, the name may already be ours: the box and its "Sending…" stay until join() answers
-      $('lName').hidden = !ready || picked === null || (!sending && R.S.named[picked]) || !!R.S.over;
-      // A friend named this captain first (or another phone took it): say so, the card now goes in
-      const lost = ready && !sending && picked !== null && R.S.named[picked] && !R.S.over;
-      put($('lNote'), lost ? `This captain already has a name: ${esc(R.S.names[picked])}. Tap it to play.` : '');
+      const lost = ready && !sending && justTaken(picked);
+      if (lost) { lostLine = lost; picked = null; }
+      put($('lCards'), cards(row, ready, picked));
+      $('lName').hidden = !ready || picked === null || !!R.S.over;
+      put($('lNote'), esc(lostLine));
       // "Are you Zed?": drawn outside the cards, so their redraw keeps it. A game that ends closes it
       if (asking !== null && R.S.over) asking = null;
       $('lAsk').hidden = asking === null;
@@ -139,6 +141,7 @@ function seatPage(row, opening, saved) {
       const b = e.target.closest('[data-seat]');
       if (!b || !ready || sending || asking !== null) return; // while loading, only a phone that remembers its seat goes in
       const i = +b.dataset.seat;
+      lostLine = '';
       if (R.S.over) return go(i); // a finished game: anyone can look
       if (R.S.named[i]) return ask(i, focus);
       picked = i;

@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { replay } from '../public/replay.js';
-import { captainCard } from '../public/game/ui/captain-card.js';
+import { nameProblem } from '../public/rules.js';
+import { captainCard, justTaken } from '../public/game/ui/captain-card.js';
 
 // The order a phone sends when its captain joins
 const name = (id, tick, by, text) => ({id, tick, by, type:'name', text});
@@ -50,4 +51,21 @@ test('example 8: with two seats, only their two cards show, and the named one is
 test('before the game is loaded, the cards show the starting names and wait', () => {
   replay({seed:2}, [name(1, 0, 0, 'Zed')], 0); // what S holds does not count yet
   assert.deepEqual(captainCard(0, false), {name:'Louis', look:'wait', note:'Loading…'});
+});
+
+test('example 5: a friend names the captain you were naming: the page says it was just taken', () => {
+  replay({seed:2}, [], 0);
+  assert.equal(justTaken(1), null, 'before: Mika is free, nothing to say');
+  const S = replay({seed:2}, [name(1, 0, 1, 'Ivy')], 0); // phone C, while phone B types "Kim" for Mika
+  assert.equal(justTaken(1), 'Ivy was just taken. Pick another captain.');
+  assert.deepEqual(shown(S)[1], {name:'Ivy', look:'taken', note:'Taken'});
+  assert.deepEqual(shown(S)[2], {name:'Noa', look:'free', note:'Tap to name'});
+});
+
+test('example 6: two names for one captain in the same step: the second phone hears it was just taken, not "Refused"', () => {
+  const S = replay({seed:2}, [name(40, 0, 1, 'Ivy'), name(41, 0, 1, 'Kim')], 0); // phone C, then phone B
+  assert.equal(S.names[1], 'Ivy', 'id 40 is accepted, id 41 refused');
+  assert.equal(justTaken(1), 'Ivy was just taken. Pick another captain.');
+  // The page writes "Refused, try again." only when the name has no problem of its own: here it has one
+  assert.equal(nameProblem(1, 'Kim'), 'named');
 });

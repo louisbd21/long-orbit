@@ -10,3 +10,10 @@ export function captainCard(i, ready) {
   const look = !ready ? 'wait' : R.S.over ? 'look' : R.S.named[i] ? 'taken' : 'free';
   return {name:ready ? R.S.names[i] : R.CREW[i].name, look, note:NOTE[look]};
 }
+
+// The captain this phone was naming (picked) got a name from someone else: the line that says so, or null.
+// Ask only once the game is loaded, and not while this phone's own name is being sent: then it may be ours
+export function justTaken(picked) {
+  if (picked === null || !R.S.named[picked] || R.S.over) return null;
+  return `${R.S.names[picked]} was just taken. Pick another captain.`;
+}
