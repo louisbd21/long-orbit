@@ -12,7 +12,7 @@ Today the first visit of a game link shows "Who are you?" with three plain colou
 - On the first visit of a game link, see one card per playing seat: its portrait, its colour, its current name.
 - Tap their captain and type its name. Join only once the name is accepted.
 - See that name on every phone, in every new message, on their ships ("Zed 1") and wherever the screen shows a commander's name.
-- Open the game again on another phone: tap the captain, which already has its name, and play.
+- Open the game again on another phone: tap the captain, which already has its name, and play. *(Changed by `captain-lock.md`: the card shows "Taken", a tap asks "Are you Zed?", then It's me.)*
 
 ## Rules and numbers
 **Captain = seat + fixed portrait**
@@ -67,7 +67,7 @@ All with `seats [0, 1, 2]`, tasks `[3, 3, 3]`, seed 2, unless said otherwise. Wi
 - **Wrong tap or typo:** no undo. The name stays for the whole game (Louis, after spec review 1). To ask the players after the first game.
 - **No connection when pressing Join:** "No connection, try again." The phone does not remember the seat until a name is accepted.
 - **A friend never opens the link:** their seat keeps Louis, Mika or Noa for the whole game. Everything else works as today.
-- **A new phone, or a cleared phone:** "Who are you?" again. A captain that already has a name: tap it, go straight in, no name step.
+- **A new phone, or a cleared phone:** "Who are you?" again. A captain that already has a name: tap it, go straight in, no name step. *(Changed by `captain-lock.md`: through "Are you Zed?" → It's me.)*
 - **A phone that remembers its seat but the seat has no name** (test games made before this feature): the name step for that seat shows when the page opens.
 
 ## On the screen
@@ -76,7 +76,7 @@ All with `seats [0, 1, 2]`, tasks `[3, 3, 3]`, seed 2, unless said otherwise. Wi
 - One card per playing seat, side by side, also on a phone (3 cards fit in 360 px). Each card: the portrait, square, in a frame of the seat's colour, with the current name under it.
 - Pictures: `public/game/art/captain-1.png`, `captain-2.png`, `captain-3.png`, about 512 × 512 px, under 200 KB each. The image's `alt` is the name. If a picture is missing, the card shows a circle of the seat's colour with the name's first letter.
 - Tap a card with no name yet: it is highlighted, then an empty name box (12 letters at most) and a **Join** button appear under the cards. The box gets the focus, and Enter sends it like Join, so the phone keyboard never hides the way in. Join stays grey until the name would be accepted (the check exported from `rules.js`), with the reason under the box. Join shows "Sending…", then opens the game once the order is accepted.
-- Tap a card that already has a name: the game opens, as today.
+- Tap a card that already has a name: the game opens, as today. *(Changed by `captain-lock.md`: the card is greyed "Taken", a tap asks "Are you Zed?".)*
 - Elsewhere, every place that shows a commander's name shows the current name: messages, the Crew sheet and its ranking, "set by" in Tech, the order card's friend lines ("Zed 1, Zed's ship"), "you are Zed" in the game info. Seat 0's lines read "Kestrel, Élodie's ship": accepted.
 - **Every name shown on the screen goes through `esc()`**, even though the rules only accept letters: a second lock if a place is forgotten later. Today `console.js` and `order.js` put `R.CREW[...].name` into the page without it (spec review 1, finding 1).
 
