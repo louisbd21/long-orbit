@@ -7,7 +7,7 @@ import * as R from './rules.js';
 import { applyOrder, replay, fingerprint } from './replay.js';
 
 const GAMES = 20, TICKS = 12 * 48; // 12 game days of 48 half-hours
-export const EXPECTED = '19e659aa'; // the code of all 20 games on the machine where this was written
+export const EXPECTED = 'd5e98e93'; // the code of all 20 games on the machine where this was written
 
 function dice(seed){ return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 

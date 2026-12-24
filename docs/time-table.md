@@ -15,7 +15,7 @@ The two right columns are only ideas, to compare. Nothing uses them.
 | Ion storm slows a ship | `stormDelay` | +6 h | +2 h | +1 h | +30 min |
 | Refit after docking | `refit` | 3 h | 1 h | 30 min | 15 min |
 | Rebuild after a crash | `rebuild` → ready after 12 h | 12 h | 4 h | 2 h | 1 h |
-| Probe flight, reach 7 / reach 13 | `probeHours` × reach | 3.2 / 5.9 h | 1 h 03 / 1 h 57 | 32 / 59 min | 16 / 29 min |
+| Probe flight, reach 7 / reach 13 | `probeHours` × reach | 1.6 / 2.9 h | 32 / 59 min | 16 / 29 min | 8 / 15 min |
 | One probe back in the rack | `reload` | 10 h | 3 h 20 | 1 h 40 | 50 min |
 | Crewmate's bearing: answer / next ask | `bearingHours` / `bearingWait` | 10 / 72 h | 3 h 20 / 24 h | 1 h 40 / 12 h | 50 min / 6 h |
 | Ship waits for its captain | `askWait` | 24 h | 8 h | 4 h | 2 h |
