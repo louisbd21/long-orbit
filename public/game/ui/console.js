@@ -192,7 +192,10 @@ export function drawAway() {
   $('away').hidden = !a; // also above the end screen: it tells how the game ended
   if (!a) return;
   const lines = (a.earlier ? ['…and earlier events'] : []).concat(a.lines);
-  put($('awayL'), lines.map(t => `<li>${esc(t)}</li>`).join(''));
+  // New lines rebuild the list: the player keeps their place.
+  // Only then: drawn 8 times a second, a scroll set every time would stop a finger's scroll.
+  const list = $('awayL'), place = list.scrollTop;
+  if (put(list, lines.map(t => `<li>${esc(t)}</li>`).join(''))) list.scrollTop = place;
 }
 
 export function bindConsole() {
@@ -217,6 +220,7 @@ export function bindConsole() {
   });
   $('bAgain').onclick = newSystem;
   $('bAway').onclick = () => {
+    $('awayL').scrollTop = 0; // the next box starts at its first line
     local.away = null;
     drawAway();
   };

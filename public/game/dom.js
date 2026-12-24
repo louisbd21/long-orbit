@@ -4,10 +4,12 @@ export const $ = id => document.getElementById(id);
 
 // Rewrites an element only when its HTML really changed.
 // Rewriting every frame would make buttons lose their hover and focus.
+// Says whether it rewrote.
 export function put(el, html) {
-  if (el._html === html) return;
+  if (el._html === html) return false;
   el._html = html;
   el.innerHTML = html;
+  return true;
 }
 
 // The "New" tags inside box that are fully on screen: a card scrolled away was not seen
