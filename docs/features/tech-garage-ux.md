@@ -1,5 +1,5 @@
 # Tech tree and garage UX, part 1 (screen only)
-Status: built (23 Dec 2026), on `feature/tech-garage-ux`, not merged
+Status: built (23 Dec 2026), merged on main (24 Dec 2026)
 
 Part 1 of 3. The map with all the decisions: `docs/features/tech-garage-ux-map.md`. Part 2 (buy techs with data) and part 3 (a harvester tech) change the rules and get their own spec.
 
