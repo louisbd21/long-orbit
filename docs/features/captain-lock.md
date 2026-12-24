@@ -78,6 +78,7 @@ The "Are you Zed?" box:
   1. "Did you see a 'Taken' card, and did you understand it at once? Did anyone tap a captain that was not theirs, even for a second?"
   2. "Did anyone use 'It's me'? Was it on your own captain, and did the name match you? Did anyone find their captain already named by someone else?"
   3. "Did anyone tap a free captain by mistake and name it? Did you know the name could not be changed?"
+- **After a race, the name box is emptied** (24 Dec, after the build review, Louis: a). Why: the typed name was for the lost captain; kept, it could name the next one by mistake, for good. Refused: keep the typed name (b).
 - **After the spec review, kept as decided** (24 Dec): no "You cannot change it afterwards" line (finding 1, Louis: a), "Are you Zed?" stays (finding 2, Louis: a; refused: "Take over this captain?"). Why: rare between three friends who join while talking; first-game questions 2 and 3 will tell. Findings 3 to 6 fixed in the spec.
 
 ## Game manager reports
@@ -120,7 +121,7 @@ Evidence:
 - Balance: not run, because the bots never open this page.
 
 1. Reasoned, open. Nothing was tested in a browser. Examples 3, 4 and 9 are still to check (Back, It's me, the seat remembered after a reload, the console, the box at 360 px). Do it on a real iPhone too: `blur()`, `inert` and `focus()` can behave differently on iOS Safari, and `inert` needs iOS 15.5 or later.
-2. Reasoned, left open for Louis. After a race, the typed "Kim" stays in the name field. A tap on another free card shows "Kim" already typed, and Join could name the wrong captain for good. Smallest fix: empty `#lText` when the race line is set.
+2. Reasoned. After a race, the typed "Kim" stays in the name field. A tap on another free card shows "Kim" already typed, and Join could name the wrong captain for good. Smallest fix: empty `#lText` when the race line is set. **Fixed** (Louis: a, 24 Dec).
 3. Reasoned, accepted. A free card can look free for up to about 15 s after a friend named it. Example 6 is the safety net.
 4. Reasoned, accepted. A wrong tap on a free card is still permanent, and there is no "You cannot change it afterwards" line. Question 3 tests this.
 5. Reasoned, accepted. Anyone can tap It's me and nobody is told, until the login of step 4.
@@ -135,7 +136,7 @@ Ask the players: the three questions in "Decisions" (Q8). Question 2 adds: "...a
   - Back lost the focus if the cards were redrawn;
   - the focus now lands on Back when the box opens (Back, not It's me, so a stray Enter changes nothing).
 - Kept: the classes `wait`, `free` and `look` on the cards (not used by the CSS yet, harmless), and `role="dialog"`.
-- Open: the typed name stays after a race (build review, finding 2).
+- The typed name stayed after a race: emptied when the race line appears (build review, finding 2, Louis: a).
 
 ## Coding plan
 Approved by Louis on 24 Dec 2026. Branch `feature/captain-lock`.
