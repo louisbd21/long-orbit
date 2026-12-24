@@ -73,9 +73,17 @@ function cards(row, ready, picked) {
 function seatPage(row, opening, saved) {
   return new Promise(done => {
     let ready = false, picked = saved, sending = false;
+    let asking = null, back = null; // the taken captain of "Are you Zed?", and where the focus was before it
+    let before = null; // the focus just before a tap: a click moves it onto the card first
     show(`<h2>Who are you?</h2>
       <p class="soft">Tap your captain. This phone will remember it for this game. <i>Taken</i> means a friend already plays it.</p>
-      <div class="seats" id="lCards"></div>
+      <div class="pick">
+        <div class="seats" id="lCards"></div>
+        <div class="ask" id="lAsk" role="dialog" aria-labelledby="lAskQ" hidden>
+          <p id="lAskQ"></p>
+          <p class="two"><button id="bMe">It’s me</button><button id="bBack" class="line">Back</button></p>
+        </div>
+      </div>
       <p class="soft" id="lNote"></p>
       <form id="lName" hidden>
         <label for="lText">Your captain’s name</label>
@@ -101,13 +109,38 @@ function seatPage(row, opening, saved) {
       // A friend named this captain first (or another phone took it): say so, the card now goes in
       const lost = ready && !sending && picked !== null && R.S.named[picked] && !R.S.over;
       put($('lNote'), lost ? `This captain already has a name: ${esc(R.S.names[picked])}. Tap it to play.` : '');
+      // "Are you Zed?": drawn outside the cards, so their redraw keeps it. A game that ends closes it
+      if (asking !== null && R.S.over) asking = null;
+      $('lAsk').hidden = asking === null;
+      $('lCards').inert = $('lName').inert = asking !== null; // nothing behind it can be tapped, focused or sent
+      if (asking !== null) {
+        $('lAsk').style.setProperty('--c', R.CREW[asking].color);
+        put($('lAskQ'), `Are you ${esc(R.S.names[asking])}?`);
+      }
       check();
     }
+    // A taken captain: ask first, so a wrong tap cannot play a friend's captain
+    function ask(i, focus) {
+      back = focus;
+      document.activeElement?.blur(); // the phone keyboard closes, it never covers the question
+      asking = i;
+      draw();
+    }
+    $('bMe').onclick = () => go(asking); // nothing is sent: this phone only remembers the seat
+    $('bBack').onclick = () => {
+      asking = null;
+      draw();
+      if (back?.isConnected) back.focus(); // the focus goes back where it was
+    };
+    $('lCards').onpointerdown = () => before = document.activeElement;
     $('lCards').onclick = e => {
+      const focus = before ?? document.activeElement; // a keyboard Enter has no pointerdown
+      before = null;
       const b = e.target.closest('[data-seat]');
-      if (!b || !ready || sending) return; // while loading, only a phone that remembers its seat goes in
+      if (!b || !ready || sending || asking !== null) return; // while loading, only a phone that remembers its seat goes in
       const i = +b.dataset.seat;
-      if (R.S.named[i] || R.S.over) return go(i); // a name already, or a finished game to look at
+      if (R.S.over) return go(i); // a finished game: anyone can look
+      if (R.S.named[i]) return ask(i, focus);
       picked = i;
       $('lSaid').textContent = '';
       draw();
@@ -116,7 +149,7 @@ function seatPage(row, opening, saved) {
     $('lText').oninput = () => { $('lSaid').textContent = ''; check(); }; // the last answer stays until the next key
     $('lName').onsubmit = async e => { // Join, or Enter on the phone keyboard
       e.preventDefault();
-      if (sending || picked === null || R.nameProblem(picked, text())) return;
+      if (sending || asking !== null || picked === null || R.nameProblem(picked, text())) return;
       sending = true;
       $('bJoin').disabled = $('lText').disabled = true;
       $('bJoin').textContent = 'Sending…';
