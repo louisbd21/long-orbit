@@ -1,5 +1,5 @@
 # Taken captains: a named captain cannot be picked by mistake
-Status: plan approved
+Status: built
 
 ## Question this feature answers
 Can three friends join without one landing on another's captain, while each can still get back to their own?
@@ -108,6 +108,34 @@ Questions to ask after the first game (the spec's three, reworded):
 1. "Did you see a 'Taken' card, and did you understand it at once? Did anyone tap a captain that was not theirs, even for a second?"
 2. "Did anyone use 'It's me'? Was it on your own captain, and did the name match you? Did anyone find their captain already named by someone else?"
 3. "Did anyone tap a free captain by mistake and name it? Did you know the name could not be changed?" This is the half the lock does not cover.
+
+### Build review (24 Dec 2026)
+VERDICT: good with risks. The build matches the spec and stays screen only. But the box, the keyboard and the 360 px layout were never seen in a browser, so the lock is unproven on a phone.
+
+Evidence:
+- Measured: 55 of 55 Node tests pass, `run.mjs` passes and gives d5e98e93.
+- Measured: no change to `rules.js`, `replay.js`, `clock.js` or `test.js`.
+- Measured: `captain-lock.test.mjs` covers examples 1, 2, 5, 6, 7 and 8, plus the loading state, through `replay()`.
+- Reasoned: the code of `captain-card.js` and `lobby.js` matches the spec: taken means named and not over, It's me calls `go(i)` and sends nothing, the race line outlives `picked` and clears on the next tap or when the game ends, the box sits outside `#lCards`, everything behind it is `inert`, and `onsubmit` is guarded.
+- Balance: not run, because the bots never open this page.
+
+1. Reasoned, open. Nothing was tested in a browser. Examples 3, 4 and 9 are still to check (Back, It's me, the seat remembered after a reload, the console, the box at 360 px). Do it on a real iPhone too: `blur()`, `inert` and `focus()` can behave differently on iOS Safari, and `inert` needs iOS 15.5 or later.
+2. Reasoned, left open for Louis. After a race, the typed "Kim" stays in the name field. A tap on another free card shows "Kim" already typed, and Join could name the wrong captain for good. Smallest fix: empty `#lText` when the race line is set.
+3. Reasoned, accepted. A free card can look free for up to about 15 s after a friend named it. Example 6 is the safety net.
+4. Reasoned, accepted. A wrong tap on a free card is still permanent, and there is no "You cannot change it afterwards" line. Question 3 tests this.
+5. Reasoned, accepted. Anyone can tap It's me and nobody is told, until the login of step 4.
+
+Ask the players: the three questions in "Decisions" (Q8). Question 2 adds: "...and what did you do?"
+
+### Diff review by a fresh agent (24 Dec 2026)
+- Nothing missing and nothing against the rules.
+- Fixed:
+  - the race line stayed in a finished game;
+  - a stale `pointerdown` could send Back's focus to the wrong place;
+  - Back lost the focus if the cards were redrawn;
+  - the focus now lands on Back when the box opens (Back, not It's me, so a stray Enter changes nothing).
+- Kept: the classes `wait`, `free` and `look` on the cards (not used by the CSS yet, harmless), and `role="dialog"`.
+- Open: the typed name stays after a race (build review, finding 2).
 
 ## Coding plan
 Approved by Louis on 24 Dec 2026. Branch `feature/captain-lock`.
