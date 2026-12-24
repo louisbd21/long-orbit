@@ -108,6 +108,7 @@ function seatPage(row, opening, saved) {
       // While sending, the name may already be ours: the box and its "Sending…" stay until join() answers
       const lost = ready && !sending && justTaken(picked);
       if (lost) { lostLine = lost; picked = null; }
+      if (R.S.over) lostLine = ''; // every card says "Look": there is nothing to pick any more
       put($('lCards'), cards(row, ready, picked));
       $('lName').hidden = !ready || picked === null || !!R.S.over;
       put($('lNote'), esc(lostLine));
@@ -127,17 +128,19 @@ function seatPage(row, opening, saved) {
       document.activeElement?.blur(); // the phone keyboard closes, it never covers the question
       asking = i;
       draw();
+      $('bBack').focus(); // a keyboard lands in the box. On Back, not It's me: a stray Enter changes nothing
     }
     $('bMe').onclick = () => go(asking); // nothing is sent: this phone only remembers the seat
     $('bBack').onclick = () => {
       asking = null;
       draw();
-      if (back?.isConnected) back.focus(); // the focus goes back where it was
+      // The focus goes back where it was. A card may have been redrawn meanwhile: the same captain's new card
+      const card = back?.dataset?.seat && $('lCards').querySelector(`[data-seat="${back.dataset.seat}"]`);
+      (back?.isConnected ? back : card)?.focus();
     };
     $('lCards').onpointerdown = () => before = document.activeElement;
     $('lCards').onclick = e => {
-      const focus = before ?? document.activeElement; // a keyboard Enter has no pointerdown
-      before = null;
+      const focus = e.detail ? before : document.activeElement; // detail 0: a keyboard Enter, with no pointerdown
       const b = e.target.closest('[data-seat]');
       if (!b || !ready || sending || asking !== null) return; // while loading, only a phone that remembers its seat goes in
       const i = +b.dataset.seat;
