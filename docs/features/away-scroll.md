@@ -1,5 +1,5 @@
 # "While you were away": a long list scrolls inside the box
-Status: plan approved
+Status: built
 
 ## Question this feature answers
 Can a player always get back to the station, even when "While you were away" holds 100 lines?
@@ -75,6 +75,34 @@ ASK PLAYERS
 1. After a long absence, do you read the whole list, or only the last few lines? (This tells us whether "newest first" or grouping is worth a later spec.)
 2. On your phone, can you see "Back to the station" without any scrolling, with the browser bar showing?
 3. When you read a long list and new lines arrive, would you be annoyed if the list jumped back to the top?
+### Build review (24 Dec 2026)
+VERDICT: good to go
+
+In one sentence: the change is screen-only, matches the spec's rules, and the failures are old ones from commit d519f6f, not from this diff.
+
+FINDINGS
+1. Measured, pre-existing and not caused by this change: `node tests/run.mjs` fails only on "This device gives the expected code" (expected 19e659aa, got d5e98e93). `node --test` fails in captain-selection, where the replayed fixture's "away" lines differ from today's (probe lines appear in a different order and place). The other run.mjs checks pass: replay, mixed order, other browser, refused orders, and the test that fails on purpose. Cause: d519f6f changed CONFIG probeHours 0.45 to 0.225 and updated neither EXPECTED nor the fixture. That breaks CLAUDE.md rule 5. It also looks like a rule 4 slip: the commit message is just "accelerating probes", and it has no game-manager review or doc update. I did not check whether a real game is running. Smallest fix, on a separate commit and branch, not this one: Louis confirms 0.225 is intended, then updates EXPECTED, runs `node tests/fixtures/record.mjs`, and re-runs both suites. If 0.225 was a test and not intended, revert it. Until then no run.mjs result can prove "EXPECTED unchanged" for this feature. Say that in the feature doc, so example 10 is not claimed as passed.
+2. Reasoned, small risk: the `list._html === html` early return in drawAway skips the redraw when nothing changed. This is good, because a redraw 8 times a second would stop a finger's scroll. It relies on `put()` setting `_html`. I did not verify that. If `put` does not set it, the guard never fires and the scroll-keeping code alone has to carry example 6. Smallest fix: read `put` once and confirm. Chrome keeping scrollTop on rebuild, which you checked, covers the fallback.
+3. Reasoned, fine as it is: the scrollTop reset on close is needed, and it is there. After the reset, the next box opens at its first line. If the player was reading line 60 and a new absence starts, they start at the top. That is the right behaviour.
+4. Reasoned, accepted by the spec (example 9): in landscape phone only about 3 lines are visible, but title and button stay on screen. A player can never be stuck, which was the point of this feature.
+
+NUMBERS (balance, 200 games per line)
+Bots never open or read the away box, so these numbers say nothing about this feature. The balance run is only a check that nothing else moved.
+- Change since baseline is within luck, under 10 points: careful with 3 tasks a day +3 won %, real day with 3 tasks a day -2, beginner with 3 tasks a day +1. All other lines are 0.
+- This is expected, since rules.js is untouched by this diff. The baseline itself may already include the 0.225 probe change. I did not check that.
+- Targets in docs/targets.md: not re-compared, because this feature does not touch the rules.
+
+ASK PLAYERS
+1. After a long absence, did you find "Back to the station" without looking for it? On a phone, in portrait and landscape, did the list scroll under your finger without moving the map?
+2. When you were away a long time, did you read the list or just close it? If you read it, which lines did you look for first?
+3. Probes are now twice as fast (0.225 hours). Do you still have time to decide before a probe finishes, or does it feel rushed?
+
+Answers (24 Dec): finding 2 no longer applies: after the diff review, `put()` (`game/dom.js`) returns whether it rewrote, and `drawAway` keeps the place only then; it no longer reads `_html`. Finding 1: example 10 is **not** proven while the probe-speed tests fail; it is to be checked again once rule 5 is finished for d519f6f (Louis's backlog, after this branch is merged).
+
+### Built (24 Dec 2026)
+- Checked with headless Chrome, real game CSS, 100 lines: title and button on screen at 1724 × 1350, 1200 × 500, 844 × 390 (about 3 lines). The 3-line box is the same as before. Headless Chrome cannot go under 500 px wide: 390 × 700 and 390 × 844 are still to check on a real phone.
+- Chrome keeps the list's scroll when it is rebuilt; a closed and reopened list keeps its old scroll, so the reset on close is needed.
+- Not covered: when a very long absence brings `earlier`, the list is replaced and its oldest lines drop out at the top, so the kept place shows other lines (diff review). Accepted, rare.
 
 ## Coding plan
 Approved 24 Dec 2026. No rule, no order, no replay touched: `ACTIONS` and `EXPECTED` unchanged. `put()` (`game/dom.js`) rewrites the list only when its text changes, so the list is rebuilt only when new lines arrive.
