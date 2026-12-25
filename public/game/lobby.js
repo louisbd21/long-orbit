@@ -108,7 +108,7 @@ function seatPage(row, opening, saved) {
       // While sending, the name may already be ours: the box and its "Sending…" stay until join() answers
       const lost = ready && !sending && justTaken(picked);
       if (lost) { lostLine = lost; picked = null; $('lText').value = ''; } // the typed name was for that captain: not for the next one
-      if (R.S.over) lostLine = ''; // every card says "Look": there is nothing to pick any more
+      if (ready && R.S.over) lostLine = ''; // every card says "Look": there is nothing to pick any more. Before ready, S does not exist yet
       put($('lCards'), cards(row, ready, picked));
       $('lName').hidden = !ready || picked === null || !!R.S.over;
       put($('lNote'), esc(lostLine));

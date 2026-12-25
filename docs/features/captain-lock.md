@@ -138,6 +138,9 @@ Ask the players: the three questions in "Decisions" (Q8). Question 2 adds: "...a
 - Kept: the classes `wait`, `free` and `look` on the cards (not used by the CSS yet, harmless), and `role="dialog"`.
 - The typed name stayed after a race: emptied when the race line appears (build review, finding 2, Louis: a).
 
+### Bug after the merge (25 Dec 2026)
+Louis's play test: "Who are you?" showed no cards. One review fix, `if (R.S.over) lostLine = ''`, ran in the first `draw()`, before the game was loaded, when `R.S` does not exist yet. It crashed before the cards were drawn. Fixed with `ready && R.S.over`. Checked in headless Chrome on a real game: no console error, three cards. Lesson: Node cannot load `lobby.js`, so a change there needs the browser check (example 9) before a merge.
+
 ## Coding plan
 Approved by Louis on 24 Dec 2026. Branch `feature/captain-lock`.
 
